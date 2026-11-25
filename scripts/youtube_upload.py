@@ -207,6 +207,36 @@ def execute_upload(package, snippet, publish, yt):
     save(receipt_path, receipt)
     if publish and receipt['privacy'] != 'public':
         raise ValueError('YouTube kept the video private; inspect account/API project restrictions. Receipt saved.')
+
+    # Optional post-publish engagement hooks: auto-add to lane series playlist & post debate first comment
+    playlists_path = Path(__file__).resolve().parents[1] / 'youtube_playlists.json'
+    if not receipt.get('playlist_added') and playlists_path.is_file():
+        lane = read(package / 'brief.json').get('lane')
+        pl_entry = read(playlists_path).get(lane)
+        if isinstance(pl_entry, dict) and pl_entry.get('id'):
+            try:
+                yt.playlistItems().insert(
+                    part='snippet',
+                    body={'snippet': {'playlistId': pl_entry['id'], 'resourceId': {'kind': 'youtube#video', 'videoId': receipt['video_id']}}},
+                ).execute()
+                receipt['playlist_added'] = pl_entry['id']
+                save(receipt_path, receipt)
+            except Exception:
+                pass
+
+    upload_meta = read(package / 'upload.json') if (package / 'upload.json').exists() else {}
+    pinned_q = str(upload_meta.get('pinned_comment') or '').strip()
+    if publish and pinned_q and not receipt.get('comment_posted'):
+        try:
+            yt.commentThreads().insert(
+                part='snippet',
+                body={'snippet': {'videoId': receipt['video_id'], 'topLevelComment': {'snippet': {'textOriginal': pinned_q}}}},
+            ).execute()
+            receipt['comment_posted'] = True
+            save(receipt_path, receipt)
+        except Exception:
+            pass
+
     return receipt
 
 
