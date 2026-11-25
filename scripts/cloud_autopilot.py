@@ -629,15 +629,131 @@ def compose_fallback_thumbnail(
     img.convert("RGB").save(out_path, "JPEG", quality=92)
 
 
-def select_library_cutouts(lane: str, sentences: list[str], count: int) -> list[dict]:
+def openai_generate_image(prompt: str, size: str = "1024x1024") -> bytes | None:
+    """Optional OpenAI Images fallback if OPENAI_API_KEY is configured in secrets/.env."""
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    body = {
+        "model": "gpt-image-1",
+        "prompt": prompt,
+        "size": size,
+        "quality": "medium",
+    }
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/images/generations",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        b64 = data["data"][0].get("b64_json")
+        if b64:
+            print(f"  [AI IMAGE OK] Generated via OpenAI gpt-image-1 ({size})", flush=True)
+            return base64.b64decode(b64)
+    except Exception as exc:
+        print(f"  [OPENAI IMAGE WARN] {exc}", flush=True)
+    return None
+
+
+def generate_bespoke_image(key: str, prompt: str, aspect_ratio: str = "1:1") -> tuple[bytes | None, str]:
+    """Try Gemini Image API first, then optional OpenAI gpt-image-1; returns (bytes, provider)."""
+    img = gemini_generate_image(key, prompt, aspect_ratio=aspect_ratio)
+    if img:
+        return img, "Gemini Image API"
+    size = "1536x1024" if aspect_ratio == "16:9" else ("1024x1536" if aspect_ratio == "9:16" else "1024x1024")
+    img = openai_generate_image(prompt, size=size)
+    if img:
+        return img, "OpenAI gpt-image-1"
+    return None, ""
+
+
+def select_library_cutouts_per_sentence(
+    lane: str,
+    beats: list[dict],
+    sentences: list[str],
+    shot_indices: list[int],
+    recent_cutouts: set[str],
+) -> list[dict]:
+    """Pick the most relevant, non-repeating library cutout for EACH individual sentence.
+
+    - Matches each sentence + beat claim + planned cutout_subject separately (never one global pick).
+    - Strictly bans reusing any cutout file within the same video.
+    - Strongly avoids cutouts used in recent videos (cloud_history.json) so consecutive videos stay fresh.
+    """
     catalog = json.loads((ROOT / "library" / "cutouts" / "catalog.json").read_text(encoding="utf-8"))
-    all_text = " ".join(sentences).lower()
-    scored = []
-    for item in catalog:
-        score = (3 if lane in item.get("lanes", []) else 0) + sum(2 for kw in item.get("keywords", []) if kw in all_text)
-        scored.append((score, item))
-    scored.sort(key=lambda pair: (-pair[0], pair[1]["file"]))
-    return [item for _, item in scored[:count]]
+    chosen: list[dict] = []
+    used_in_video: set[str] = set()
+
+    for s_idx in shot_indices:
+        beat = beats[s_idx]
+        sent_text = " ".join([
+            sentences[s_idx],
+            str(beat.get("claim") or ""),
+            str(beat.get("cutout_subject") or ""),
+            str(beat.get("cutout_prompt") or ""),
+        ]).lower()
+        sent_tokens = set(re.findall(r"[a-z0-9]+", sent_text))
+
+        scored: list[tuple[float, str, dict]] = []
+        for item in catalog:
+            fname = item["file"]
+            if fname in used_in_video:
+                continue
+            kw_hits = 0.0
+            for kw in item.get("keywords", []):
+                kl = kw.lower()
+                if kl in sent_tokens:
+                    kw_hits += 4.0
+                elif len(kl) >= 4 and kl in sent_text:
+                    kw_hits += 2.5
+            subj_tokens = set(re.findall(r"[a-z0-9]+", item.get("subject", "").lower())) - {"the", "and", "of", "for"}
+            kw_hits += 3.0 * len(subj_tokens & sent_tokens)
+            lane_bonus = 3.0 if lane in item.get("lanes", []) else 0.0
+            recent_penalty = -50.0 if fname in recent_cutouts else 0.0
+            total = kw_hits + lane_bonus + recent_penalty
+            # Deterministic tiebreak seeded by sentence so identical lanes still diversify
+            tie = hashlib.sha256(f"{s_idx}:{sentences[s_idx]}:{fname}".encode("utf-8")).hexdigest()[:8]
+            scored.append((total, tie, item))
+
+        if not scored:
+            raise RuntimeError(f"Cutout catalog exhausted for shot {s_idx}; add more cutouts to library/cutouts/.")
+        scored.sort(key=lambda row: (-row[0], row[1]))
+        best = scored[0][2]
+        used_in_video.add(best["file"])
+        chosen.append(best)
+    return chosen
+
+
+def pick_unique_cutout_phrase(preferred: str, sentence: str, full_script: str) -> str:
+    """Return a clean, unique 2-4 word phrase from the first half of `sentence` for reliable onset clearance."""
+    script_tokens = re.findall(r"[\w]+", full_script.casefold())
+    sent_words = [w.strip(".,\"'") for w in sentence.split() if w.strip(".,\"'")]
+
+    def is_unique(phrase_str: str) -> bool:
+        pt = re.findall(r"[\w]+", phrase_str.casefold())
+        if not 2 <= len(pt) <= 5:
+            return False
+        matches = [i for i in range(len(script_tokens) - len(pt) + 1) if script_tokens[i:i + len(pt)] == pt]
+        return len(matches) == 1
+
+    # 1. Prefer the Gemini-authored subject-naming phrase if it occurs uniquely in the first half of the sentence
+    pref_clean = " ".join(w.strip(".,\"'") for w in (preferred or "").split() if w.strip(".,\"'"))
+    if pref_clean and pref_clean.casefold() in " ".join(sent_words[: max(6, len(sent_words) // 2 + 2)]).casefold():
+        if is_unique(pref_clean):
+            return pref_clean
+
+    # 2. Scan early 3-word and 4-word windows inside the first half of the sentence
+    max_start = max(1, min(len(sent_words) - 2, max(2, len(sent_words) // 2 - 1)))
+    for length in (3, 4, 2):
+        for start in range(0, max_start + 1):
+            if start + length > len(sent_words):
+                continue
+            cand = " ".join(sent_words[start:start + length])
+            if is_unique(cand):
+                return cand
+    return " ".join(sent_words[:3])
 
 
 def build_production_package(
@@ -651,9 +767,16 @@ def build_production_package(
     history = load_history()
     past_titles = {p.get("title", "").lower() for p in history.get("published", [])}
     past_urls = {u for p in history.get("published", []) for u in p.get("urls", [])}
+    # Avoid repeating cutouts used in the 6 most recently published videos
+    recent_cutouts = {
+        c for p in history.get("published", [])[-6:] for c in p.get("cutouts", [])
+    }
 
     needed_captures = 8 if video_format == "longform" else 4
-    needed_cutouts = 5 if video_format == "longform" else 3
+    # Every body sentence on a Short (shots 1, 2, 3) and EVERY sentence on a Long-Form (shots 0..7)
+    # gets its own unique, sentence-specific cutout!
+    shot_indices = [1, 2, 3] if video_format == "short" else list(range(needed_captures))
+    needed_cutouts = len(shot_indices)
     max_age = None if lane in pipeline.EVERGREEN_LANES else 7
 
     print(f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} ===", flush=True)
@@ -735,6 +858,9 @@ HARD RULES:
    - `claim`: 1-sentence factual claim matching the source excerpt.
    - `sourceLabel`: Short uppercase publisher label (e.g. "NASA", "BBC NEWS", "U.S. NATIONAL ARCHIVES").
    - `chapter`: For longform, a crisp chapter label like "01 · Opening Discovery" (group into 3 chapters). Empty string for shorts.
+   - `cutout_subject`: Concrete, specific 2–4 word physical object that directly illustrates THIS exact sentence (MUST be different for every beat, e.g. "Big Ear Radio Dish", "Redacted FOIA Memo", "Dragonfly Nuclear Drone" — never generic filler).
+   - `cutout_prompt`: 1-sentence editorial 3D prop illustration description of that exact concrete object (3/4 view, crisp silhouette, isolated on pure solid white #FFFFFF background, generous margins, zero text, zero shadow).
+   - `cutout_phrase`: Exact 2–4 word verbatim substring from the FIRST HALF of `spoken_sentence` that names or triggers that specific cutout subject.
 4. `headline_shot1`: Short 2-line uppercase punchy broadsheet headline for Beat 1 (e.g. "DECLASSIFIED\\nUAP FILES", max 32 chars total).
 5. `thumbnail_lines`: Array of 2 short uppercase words/lines for the thumbnail (2–4 words total).
 6. `upload`:
@@ -758,7 +884,10 @@ JSON SCHEMA:
       "spoken_sentence": "string",
       "claim": "string",
       "sourceLabel": "string",
-      "chapter": "string"
+      "chapter": "string",
+      "cutout_subject": "string",
+      "cutout_prompt": "string",
+      "cutout_phrase": "string"
     }}
   ],
   "upload": {{
@@ -796,51 +925,74 @@ JSON SCHEMA:
     cutouts_dir = run_dir / "cutouts"
     cutouts_dir.mkdir(parents=True, exist_ok=True)
 
-    # 3. Assign cutouts (try Gemini Image API first; fall back cleanly to verified library/cutouts/)
-    chosen_cutouts = select_library_cutouts(lane, sentences, needed_cutouts)
-    # Spread cutouts across shots (starting at shot 1 for shorts so shot 0 keeps its headline banner clean)
-    shot_indices = (
-        [1, 2, 3] if video_format == "short" else [0, 2, 4, 6, 7][:needed_cutouts]
+    # 3. Assign unique, sentence-specific cutouts (try bespoke AI image generation per sentence first;
+    #    if quota-blocked, fall back to sentence-matched non-repeating assets from library/cutouts/)
+    full_script_str = "\n\n".join(sentences)
+    fallback_cutouts = select_library_cutouts_per_sentence(
+        lane, beats, sentences, shot_indices, recent_cutouts
     )
     brief_cutouts = []
-    for cut_meta, s_idx in zip(chosen_cutouts, shot_indices):
-        sent_words = sentences[s_idx].split()
-        # Pick words 0..2 (clean, guaranteed early onset with plenty of clearance before sentence end!)
-        phrase = " ".join(w.strip(".,\"'") for w in sent_words[:3])
-        dst_png = cutouts_dir / cut_meta["file"]
-
-        # Attempt live Gemini AI image generation first; if quota (429), copy verified library PNG
-        ai_bytes = gemini_generate_image(
-            key,
-            f"Premium 3D editorial illustration of {cut_meta['subject']}, 3/4 view, brushed metal & crisp material detail, isolated on a uniform pure white (#FFFFFF) background with generous clean margins on all four sides, zero text, zero ground shadow.",
-            aspect_ratio="1:1",
+    ai_image_available = True
+    for cut_meta, s_idx in zip(fallback_cutouts, shot_indices):
+        beat = beats[s_idx]
+        beat_subject = str(beat.get("cutout_subject") or cut_meta["subject"]).strip()[:48]
+        beat_prompt = str(beat.get("cutout_prompt") or "").strip()
+        phrase = pick_unique_cutout_phrase(
+            str(beat.get("cutout_phrase") or ""), sentences[s_idx], full_script_str
         )
-        provenance = cut_meta["provenance"]
+
+        # Attempt live per-sentence bespoke AI image generation first (skipped on remaining beats if quota exhausted)
+        ai_bytes, provider_name = (None, "")
+        if ai_image_available:
+            gen_prompt = (
+                beat_prompt
+                if beat_prompt
+                else f"Premium 3D editorial illustration of {beat_subject}, 3/4 view, brushed metal & crisp material detail, isolated on a uniform pure white (#FFFFFF) background with generous clean margins on all four sides, zero text, zero ground shadow."
+            )
+            if "#ffffff" not in gen_prompt.lower() and "white background" not in gen_prompt.lower():
+                gen_prompt += " Isolated on a uniform pure solid white (#FFFFFF) background with generous clean margin on all four sides, zero text, zero ground shadow."
+            ai_bytes, provider_name = generate_bespoke_image(key, gen_prompt, aspect_ratio="1:1")
+            if not ai_bytes:
+                ai_image_available = False
+
         if ai_bytes:
-            raw_jpg = cutouts_dir / f"_raw_{cut_meta['file']}.png"
-            raw_jpg.write_bytes(ai_bytes)
+            subj_slug = re.sub(r"[^a-z0-9]+", "_", beat_subject.lower()).strip("_")[:28] or f"shot{s_idx}"
+            out_fname = f"beat_{s_idx + 1:02d}_{subj_slug}.png"
+            dst_png = cutouts_dir / out_fname
+            raw_img = cutouts_dir / f"_raw_{out_fname}"
+            raw_img.write_bytes(ai_bytes)
             try:
                 from scripts.make_cutout import process_cutout
-                process_cutout(raw_jpg, dst_png)
-                provenance = f"Conceptual editorial illustration generated via Gemini Image API on {today_str}"
+                process_cutout(raw_img, dst_png)
+                chosen_file = out_fname
+                chosen_subject = beat_subject
+                provenance = f"Bespoke sentence-matched editorial illustration generated via {provider_name} on {today_str}"
             except Exception:
+                dst_png = cutouts_dir / cut_meta["file"]
                 shutil.copy2(ROOT / "library" / "cutouts" / cut_meta["file"], dst_png)
+                chosen_file = cut_meta["file"]
+                chosen_subject = cut_meta["subject"]
+                provenance = cut_meta["provenance"]
             finally:
-                raw_jpg.unlink(missing_ok=True)
+                raw_img.unlink(missing_ok=True)
         else:
+            dst_png = cutouts_dir / cut_meta["file"]
             shutil.copy2(ROOT / "library" / "cutouts" / cut_meta["file"], dst_png)
+            chosen_file = cut_meta["file"]
+            chosen_subject = cut_meta["subject"]
+            provenance = cut_meta["provenance"]
 
         brief_cutouts.append({
-            "file": cut_meta["file"],
-            "subject": cut_meta["subject"],
-            "purpose": f"Visually anchor '{phrase}' in the {lane} dossier",
+            "file": chosen_file,
+            "subject": chosen_subject,
+            "purpose": f"Illustrate '{phrase}' ({chosen_subject}) directly matching sentence {s_idx + 1}",
             "provenance": provenance,
             "shot": s_idx,
             "narrationPhrase": phrase,
             "duration": 3.5,
         })
 
-    # 4. Generate Thumbnail (explicit override -> Gemini Image API -> broadcast-grade orbital Pillow composer)
+    # 4. Generate Thumbnail (explicit override -> Gemini/OpenAI Image API -> broadcast-grade orbital Pillow composer)
     thumb_lines = plan.get("thumbnail_lines") or [lane.upper(), "FILES"]
     thumb_dst = run_dir / "thumbnail.jpg"
     ar = "16:9" if video_format == "longform" else "9:16"
@@ -849,10 +1001,14 @@ JSON SCHEMA:
         with Image.open(thumbnail_override) as im:
             im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
     else:
-        ai_thumb = gemini_generate_image(
-            key,
-            f"Full-bleed dramatic dark-navy sci-fi dossier thumbnail for '{plan.get('title')}'. Glowing orbital coordinate arcs over deep space/night horizon, iconic visual subject for {lane}. Bold uppercase high-contrast title '{' / '.join(thumb_lines)}' strictly inside upper-middle safe margin (20-38% top on vertical, left margin on horizontal), no watermarks, no tiny text.",
-            aspect_ratio=ar,
+        ai_thumb, _ = (
+            generate_bespoke_image(
+                key,
+                f"Full-bleed dramatic dark-navy sci-fi dossier thumbnail for '{plan.get('title')}'. Glowing orbital coordinate arcs over deep space/night horizon, iconic visual subject for {lane}. Bold uppercase high-contrast title '{' / '.join(thumb_lines)}' strictly inside upper-middle safe margin (20-38% top on vertical, left margin on horizontal), no watermarks, no tiny text.",
+                aspect_ratio=ar,
+            )
+            if ai_image_available
+            else (None, "")
         )
         if ai_thumb:
             with Image.open(io.BytesIO(ai_thumb)) as im:
@@ -992,6 +1148,7 @@ JSON SCHEMA:
         "url": upload_result.get("url"),
         "privacy": upload_result.get("privacy", privacy),
         "urls": [v["url"] for v in verified],
+        "cutouts": [c["file"] for c in brief_cutouts],
     }
     if privacy != "dry_run":
         history.setdefault("published", []).append(entry)

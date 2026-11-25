@@ -16,6 +16,11 @@
         "https://www.bbc.com/news/world-us-canada-52457805",
         "https://www.archives.gov/research/military/air-force/ufos",
         "https://www.nasa.gov/news-release/update-nasa-shares-uap-independent-study-report-names-director/"
+      ],
+      "cutouts": [
+        "f18_radar_hud.png",
+        "tic_tac_uap.png",
+        "classified_dossier.png"
       ]
     },
     {
@@ -33,6 +38,11 @@
         "https://www.theguardian.com/us-news/2019/sep/06/from-mind-control-to-murder-how-a-deadly-fall-revealed-the-cias-darkest-secrets",
         "https://www.bbc.com/news/world-us-canada-23731759",
         "https://www.cia.gov/readingroom/"
+      ],
+      "cutouts": [
+        "classified_dossier.png",
+        "f18_radar_hud.png",
+        "signing_key.png"
       ]
     },
     {
@@ -50,6 +60,11 @@
         "https://earthsky.org/space/the-wow-signal-seti-hydrogen-line-maser/",
         "https://phl.upr.edu/wow/summary",
         "https://www.astronomy.com/science/the-wow-signal-not-surprisingly-was-a-dud/"
+      ],
+      "cutouts": [
+        "tic_tac_uap.png",
+        "voyager_probe.png",
+        "golden_record.png"
       ]
     },
     {
@@ -73,6 +88,13 @@
         "https://science.nasa.gov/missions/dragonfly/nasas-titan-bound-dragonfly-rotorcraft-gets-its-eyes/",
         "https://dragonfly.jhuapl.edu/What-Is-Dragonfly/Spacecraft-and-Science-Payload.php",
         "https://www.sciencedaily.com/releases/2026/11/261120075556.htm"
+      ],
+      "cutouts": [
+        "voyager_probe.png",
+        "rtg_battery.png",
+        "golden_record.png",
+        "tic_tac_uap.png",
+        "f18_radar_hud.png"
       ]
     }
   ]

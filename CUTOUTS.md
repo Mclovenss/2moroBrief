@@ -4,7 +4,8 @@ Applies to Claude, Codex, Gemini/Antigravity and any other operator of this repo
 
 ## Required in every new video
 
-- Prepare 3-6 distinct, relevant cutouts on stat/evidence shots. Choose each subject to explain what the narrator says, not merely to decorate the topic.
+- **Unique per-sentence & per-video relevance (Mandatory)**: Generate fresh, sentence-specific cutouts for every new video so each cutout directly illustrates the exact concept spoken in its assigned sentence at the moment it appears. Never recycle the same generic cutouts across consecutive videos or force an off-topic prop onto an unrelated sentence. Every body sentence on a Short (shots 1–3) and every sentence on a Long-Form (up to 10 shots in the right rail) should have its own distinct, topic-matched cutout; track used cutouts in `cloud_history.json` so even cloud fallbacks never repeat recent videos.
+- Prepare 3-6 distinct, relevant cutouts on Shorts (up to 10 on Long-Form) on stat/evidence shots. Choose each subject to explain what the narrator says, not merely to decorate the topic.
 - Each brief entry needs `file`, `subject`, `purpose`, `provenance`, `shot`, `narrationPhrase`, and `duration`. The complete schema and timing limits are in PRODUCTION.md.
 - Store original PNGs in the run's `cutouts/` directory. Require actual alpha transparency and at least 1024 pixels per side. Do not upscale a small asset to manufacture detail. Prefer native 1024–1536px assets with a substantial subject and clean margins.
 - Choose an exact, unique narration phrase that names or explains the subject. The pipeline derives its appearance from word cues and checks the assigned shot. Timing uses automatic acoustic alignment of the actual narration, or a reviewed aligned transcript matching that audio. Never fall back to estimated word timing; see PRODUCTION.md, Sound and captions.
