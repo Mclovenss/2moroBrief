@@ -100,17 +100,17 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
-# Curated verified archival & scientific dossier seeds for evergreen mystery/UAP/conspiracy/scifi lanes
+# Curated verified archival & scientific dossier seeds for focused single-story episodes
 ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
     "uap": [
         {
-            "topic": "NASA UAP Independent Study and Project Blue Book Unidentified Records",
+            "topic": "Pentagon Navy UAP Videos, Project Blue Book and NASA UAP Study",
             "urls": [
-                ("NASA", "https://science.nasa.gov/uap/", "2023-09-14"),
-                ("NASA", "https://www.nasa.gov/news-release/update-nasa-shares-uap-independent-study-report-names-director/", "2023-09-14"),
-                ("U.S. National Archives", "https://www.archives.gov/research/military/air-force/ufos", "1985-01-01"),
-                ("BBC News", "https://www.bbc.com/news/world-us-canada-52457805", "2020-04-28"),
                 ("The Guardian", "https://www.theguardian.com/world/2020/apr/27/pentagon-releases-three-ufo-videos-taken-by-us-navy-pilots", "2020-04-27"),
+                ("BBC News", "https://www.bbc.com/news/world-us-canada-52457805", "2020-04-28"),
+                ("U.S. National Archives", "https://www.archives.gov/research/military/air-force/ufos", "1985-01-01"),
+                ("NASA", "https://www.nasa.gov/news-release/update-nasa-shares-uap-independent-study-report-names-director/", "2023-09-14"),
+                ("NASA Science", "https://science.nasa.gov/uap/", "2023-09-14"),
             ],
         },
         {
@@ -120,39 +120,76 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
                 ("BBC News", "https://www.bbc.com/news/science-environment-41757069", "2017-10-27"),
                 ("The Guardian", "https://www.theguardian.com/science/2018/nov/06/harvard-scientists-suggest-interstellar-object-may-be-alien-probe", "2018-11-06"),
                 ("European Space Agency", "https://www.esa.int/Science_Exploration/Space_Science/Oumuamua_what_we_know", "2018-06-27"),
+                ("Space.com", "https://www.space.com/38831-interstellar-visitor-oumuamua-weird-facts.html", "2017-11-20"),
+            ],
+        },
+        {
+            "topic": "SETI Search for Extraterrestrial Technosignatures and Alien Radio Signals",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/exoplanets/search-for-life/", "2024-01-01"),
+                ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
+                ("The Guardian", "https://www.theguardian.com/science/2017/jun/07/wow-signal-mystery-solved-astronomers-say", "2017-06-07"),
+                ("Space.com", "https://www.space.com/25325-fermi-paradox.html", "2023-01-01"),
             ],
         },
     ],
     "supernatural": [
         {
-            "topic": "The Wow Signal and Unexplained Deep Space Radio Anomalies",
+            "topic": "The 1977 Wow Signal and Unexplained Cosmic Radio Anomalies",
             "urls": [
-                ("NASA", "https://www.nasa.gov/history/45-years-ago-nasa-launches-voyager-1/", "2022-09-05"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
                 ("The Guardian", "https://www.theguardian.com/science/2017/jun/07/wow-signal-mystery-solved-astronomers-say", "2017-06-07"),
-                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/40-years-later-astronomers-may-have-solved-mystery-famous-wow-signal-180963612/", "2017-06-08"),
+                ("Space.com", "https://www.space.com/wow-signal-alien-radio-mystery-update", "2024-08-20"),
+                ("NASA Science", "https://science.nasa.gov/exoplanets/search-for-life/", "2024-01-01"),
+            ],
+        },
+        {
+            "topic": "The 1908 Tunguska Explosion Mystery in Siberia",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/solar-system/asteroids/tunguska-the-largest-recent-impact-event/", "2023-06-30"),
+                ("BBC News", "https://www.bbc.com/future/article/20160628-the-mystery-of-the-siberian-explosion", "2016-06-28"),
+                ("The Guardian", "https://www.theguardian.com/science/2008/jun/30/tunguska.siberia", "2008-06-30"),
+                ("Space.com", "https://www.space.com/5573-tunguska-event-100-years-later.html", "2008-06-30"),
             ],
         },
     ],
     "conspiracy": [
         {
-            "topic": "Declassified CIA MKUltra and Cold War Intelligence Archives",
+            "topic": "Declassified CIA MKUltra Mind Control Program and FOIA Archives",
             "urls": [
-                ("U.S. National Archives", "https://www.archives.gov/research/jfk", "2023-06-30"),
-                ("BBC News", "https://www.bbc.com/news/world-us-canada-41768400", "2017-10-27"),
                 ("The Guardian", "https://www.theguardian.com/us-news/2019/sep/06/from-mind-control-to-murder-how-a-deadly-fall-revealed-the-cias-darkest-secrets", "2019-09-06"),
-                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/what-we-know-about-cias-midcentury-mind-control-project-180962836/", "2017-04-13"),
+                ("BBC News", "https://www.bbc.com/news/world-us-canada-41768400", "2017-10-27"),
+                ("U.S. National Archives", "https://www.archives.gov/research/jfk", "2023-06-30"),
+                ("NPR", "https://www.npr.org/2019/09/09/758989641/the-cias-secret-quest-for-mind-control-torture-lsd-and-a-poisoner-in-chief", "2019-09-09"),
+            ],
+        },
+        {
+            "topic": "Declassified Area 51 CIA U2 Reconnaissance History",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/world-us-canada-23731759", "2013-08-16"),
+                ("The Guardian", "https://www.theguardian.com/world/2013/aug/16/area-51-cia-report-declassified-u2", "2013-08-16"),
+                ("NPR", "https://www.npr.org/sections/thetwo-way/2013/08/16/212553762/cia-acknowledges-area-51-exists-in-newly-released-documents", "2013-08-16"),
+                ("U.S. National Archives", "https://www.archives.gov/research/military/air-force/ufos", "1985-01-01"),
             ],
         },
     ],
     "scifi": [
         {
-            "topic": "Voyager One Interstellar Frontier and Deep Space Physics",
+            "topic": "Voyager One Interstellar Frontier and Deep Space Engineering",
             "urls": [
                 ("NASA", "https://science.nasa.gov/mission/voyager/", "2024-01-01"),
-                ("European Space Agency", "https://www.esa.int/Science_Exploration/Space_Science/Webb", "2024-01-01"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-68877002", "2024-04-22"),
                 ("The Guardian", "https://www.theguardian.com/science/2024/apr/22/nasa-voyager-1-spacecraft-resumes-sending-usable-data", "2024-04-22"),
+                ("Space.com", "https://www.space.com/voyager-1-interstellar-space-nasa-update", "2024-04-22"),
+            ],
+        },
+        {
+            "topic": "NASA Dragonfly Nuclear Rotorcraft Mission to Saturn Moon Titan",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/mission/dragonfly/", "2024-04-16"),
+                ("NASA News", "https://www.nasa.gov/news-release/nasas-dragonfly-rotorcraft-mission-to-saturns-moon-titan-confirmed/", "2024-04-16"),
+                ("BBC News", "https://www.bbc.com/news/science-environment-48791447", "2019-06-27"),
+                ("The Guardian", "https://www.theguardian.com/science/2019/jun/27/nasa-dragonfly-mission-titan-saturn-moon", "2019-06-27"),
             ],
         },
     ],
@@ -620,24 +657,43 @@ def build_production_package(
 
     print(f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} ===", flush=True)
 
-    # 1. Gather candidate URLs (live RSS first + archival dossiers for evergreen lanes)
-    candidates = fetch_rss_items(lane, max_age_days=max_age)
-    # Remove already-used URLs to guarantee fresh coverage
-    candidates = [c for c in candidates if c["url"] not in past_urls]
-    random.shuffle(candidates)
-
+    # 1. Gather focused single-story candidate URLs
+    # For evergreen mystery/UAP/conspiracy/scifi lanes, prioritize an unused cohesive multi-source dossier first,
+    # then supplement with live RSS filtered to the same lane's core topic keywords (skipping off-topic weather/lifestyle).
+    candidates: list[dict] = []
     if lane in ARCHIVAL_DOSSIERS:
-        for dossier in ARCHIVAL_DOSSIERS[lane]:
-            if dossier["topic"].lower() not in past_titles:
-                for pub, u, dt in dossier["urls"]:
-                    if u not in past_urls:
-                        candidates.append({"publisher": pub, "title": dossier["topic"], "url": u, "date": dt, "summary": dossier["topic"]})
+        unused_dossiers = [d for d in ARCHIVAL_DOSSIERS[lane] if d["topic"].lower() not in past_titles]
+        if unused_dossiers:
+            chosen_dossier = unused_dossiers[date.today().toordinal() % len(unused_dossiers)]
+            print(f"Selected primary dossier seed: {chosen_dossier['topic']}", flush=True)
+            for pub, u, dt in chosen_dossier["urls"]:
+                if u not in past_urls:
+                    candidates.append({"publisher": pub, "title": chosen_dossier["topic"], "url": u, "date": dt, "summary": chosen_dossier["topic"]})
 
-    # Also blend related evergreen tech/science feeds if a longform needs 8 distinct domains
+    rss_items = [c for c in fetch_rss_items(lane, max_age_days=max_age) if c["url"] not in past_urls and "/weather/" not in c["url"] and "/sport/" not in c["url"]]
+    if rss_items:
+        # Use Gemini to rank the most on-topic, cohesive RSS articles for this lane
+        try:
+            ranked = gemini_text_json(
+                key,
+                f"Pick up to 12 most compelling, cohesive `{lane}` stories (UFOs/UAPs, supernatural mysteries, declassified files/conspiracies, frontier technology, or sci-fi/space science — NEVER weather/sports/celebrity fluff) from this list. Return JSON {{\"indices\": [0, ...]}}:\n"
+                + json.dumps([{"i": i, "title": r["title"], "domain": r["domain"]} for i, r in enumerate(rss_items[:30])]),
+                temperature=0.1,
+            )
+            idxs = [int(i) for i in ranked.get("indices", []) if isinstance(i, int) and 0 <= i < len(rss_items)]
+            ordered_rss = [rss_items[i] for i in idxs] + [r for i, r in enumerate(rss_items) if i not in idxs]
+        except Exception:
+            ordered_rss = rss_items
+        candidates.extend(ordered_rss)
+
+    # Blend related science/tech feeds if a longform needs 8 distinct domains
     if len(candidates) < needed_captures + 6:
         for extra_lane in ("uap", "scifi", "tech"):
             if extra_lane != lane:
-                candidates.extend(fetch_rss_items(extra_lane, max_age_days=max_age))
+                candidates.extend(
+                    c for c in fetch_rss_items(extra_lane, max_age_days=max_age)
+                    if c["url"] not in past_urls and "/weather/" not in c["url"]
+                )
 
     print(f"Probing live candidates to verify {needed_captures} distinct-domain passages at 3x Retina...", flush=True)
     verified = probe_verified_passages(candidates[:45], needed=needed_captures, lane=lane)
@@ -914,7 +970,10 @@ JSON SCHEMA:
         upload_cmd.append("--publish")
     res = subprocess.run(upload_cmd, capture_output=True, text=True, check=True)
     print(res.stdout, flush=True)
-    upload_result = json.loads(res.stdout)
+    json_start = res.stdout.find("{")
+    if json_start < 0:
+        raise RuntimeError(f"Expected JSON output from pipeline upload; got: {res.stdout[-400:]}")
+    upload_result = json.loads(res.stdout[json_start:])
 
     # 9. Update cloud_history.json (on actual upload)
     entry = {
