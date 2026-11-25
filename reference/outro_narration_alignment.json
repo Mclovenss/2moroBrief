@@ -1,0 +1,73 @@
+{
+  "status": "aligned",
+  "model": "WAV2VEC2_ASR_BASE_960H",
+  "runtime": "2.6.0+cpu",
+  "cache_key": "7db88268f68734c71178c4b6276a7ac2648d9052e1ce376bfcc6702e0fb44a36",
+  "audio_sha256": "fe3298c86f5f3bf727a9421c75a1de02b2dfa3bb80a1c85b41b1764bdfcf66d4",
+  "words_sha256": "43883444304758c7c460ff0f22037faa799454d023c4e29fc25e1b2d64ec8813",
+  "word_count": 7,
+  "mean_confidence": 0.9864624232763335,
+  "low_confidence_words": [],
+  "note": "Acoustic model estimates, not human-verified perfect synchronization.",
+  "duration_seconds": 3.5,
+  "voice": "af_heart",
+  "engine": "kokoro",
+  "padding_note": "Native speed; half a second of trailing silence. Word times unchanged.",
+  "words": [
+    {
+      "text": "Like,",
+      "start": 0.3221476510067114,
+      "end": 0.5033557046979865
+    },
+    {
+      "text": "subscribe,",
+      "start": 0.5838926174496644,
+      "end": 1.1677852348993287
+    },
+    {
+      "text": "and",
+      "start": 1.3892617449664428,
+      "end": 1.4697986577181208
+    },
+    {
+      "text": "stay",
+      "start": 1.5302013422818792,
+      "end": 1.7315436241610738
+    },
+    {
+      "text": "ahead",
+      "start": 1.8120805369127515,
+      "end": 1.9731543624161072
+    },
+    {
+      "text": "of",
+      "start": 2.013422818791946,
+      "end": 2.053691275167785
+    },
+    {
+      "text": "tomorrow.",
+      "start": 2.1140939597315436,
+      "end": 2.4563758389261743
+    }
+  ],
+  "animation_frames": {
+    "like_tap": 14,
+    "subscribe_tap": 27,
+    "tagline_start": 42,
+    "tagline_end": 74
+  },
+  "master_gain_db": 7.5,
+  "master_note": "Constant gain, no resampling, compression, tempo change, or word-timing shift. Trailing silence preserves 105 frames.",
+  "loudness_measurement": {
+    "input_i": "-18.43",
+    "input_tp": "-2.26",
+    "input_lra": "0.90",
+    "input_thresh": "-28.98",
+    "output_i": "-15.48",
+    "output_tp": "-2.00",
+    "output_lra": "0.00",
+    "output_thresh": "-26.00",
+    "normalization_type": "dynamic",
+    "target_offset": "-0.52"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "published": [
+    {
+      "date": "2026-11-24",
+      "slot": "sample_local",
+      "format": "short",
+      "lane": "uap",
+      "slug": "pentagon-uap-dossier",
+      "title": "Inside the Pentagon's Declassified Navy UAP Files",
+      "video_id": null,
+      "privacy": "local_draft"
+    }
+  ]
+}

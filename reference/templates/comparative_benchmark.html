@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comparative Benchmark Meter - 2moroBrief Design System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  :root {
+    --bg-base: #06080e;
+    --bg-slate: #0a0e17;
+    --emerald-base: #10b981;
+    --emerald-bright: #34d399;
+    --emerald-glow: rgba(16, 185, 129, 0.22);
+    --sky-base: #0ea5e9;
+    --sky-bright: #38bdf8;
+    --sky-glow: rgba(14, 165, 233, 0.22);
+    --amber-base: #f59e0b;
+    --amber-bright: #fbbf24;
+    --violet-base: #8b5cf6;
+    --card-surface: linear-gradient(180deg, rgba(17, 24, 39, 0.78) 0%, rgba(10, 15, 26, 0.88) 100%);
+    --card-border: rgba(255, 255, 255, 0.12);
+  }
+
+  body {
+    width: 1080px;
+    height: 1920px;
+    background-color: var(--bg-base);
+    /* Multi-layer Ambient Aurora & Micro-Dot Matrix */
+    background-image: 
+      radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.18) 0%, transparent 45%),
+      radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+      radial-gradient(ellipse at 50% 0%, #0e172a 0%, transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: 0;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Safe Zone Shell */
+  .broadcast-stage {
+    width: 1080px;
+    height: 1920px;
+    position: relative;
+    padding-top: 140px; /* Top Safe Zone (0-160px) */
+    padding-bottom: 380px; /* Bottom Shorts UI / Caption Safe Zone */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Broadcast Header Bar */
+  .broadcast-header {
+    width: 1000px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .channel-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(14, 20, 34, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 10px 24px;
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+  }
+
+  .pulse-dot {
+    width: 12px;
+    height: 12px;
+    background: var(--emerald-bright);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--emerald-bright);
+  }
+
+  .channel-name {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #f1f5f9;
+    text-transform: uppercase;
+  }
+
+  .benchmark-badge {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--sky-bright);
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 8px 22px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+
+  /* Main Card: 92.6% Canvas Width, Glassmorphic Multi-Stop Border */
+  #target-card {
+    width: 1000px;
+    background: var(--card-surface);
+    border-radius: 36px;
+    padding: 56px 60px;
+    position: relative;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 30px 80px rgba(0, 0, 0, 0.7),
+      0 0 60px -10px rgba(14, 165, 233, 0.15),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  /* Card Top Glow Accent */
+  #target-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 80px;
+    right: 80px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--sky-bright), var(--emerald-bright), transparent);
+    opacity: 0.8;
+  }
+
+  .card-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--emerald-bright);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 50px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #ffffff;
+    margin-bottom: 14px;
+    letter-spacing: -0.5px;
+  }
+
+  .card-subhead {
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: #94a3b8;
+    margin-bottom: 44px;
+  }
+
+  /* Telemetry Benchmark Meter */
+  .meter-section {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    margin-bottom: 48px;
+  }
+
+  .meter-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .meter-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .model-name {
+    font-size: 28px;
+    font-weight: 700;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .lead-badge {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    background: var(--emerald-bright);
+    color: #06080e;
+    padding: 4px 12px;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+
+  .stat-figure {
+    font-size: 42px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.5px;
+  }
+
+  .stat-figure.emerald {
+    color: var(--emerald-bright);
+    text-shadow: 0 0 20px rgba(52, 211, 153, 0.4);
+  }
+
+  .stat-figure.muted {
+    color: #94a3b8;
+  }
+
+  /* Progress Track & Bar */
+  .track-wrapper {
+    position: relative;
+    width: 100%;
+    height: 52px;
+    background: rgba(15, 23, 42, 0.8);
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 6px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 18px;
+  }
+
+  .bar-fill.hero {
+    width: 80.1%;
+    background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 40%, #10b981 100%);
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.35);
+  }
+
+  .bar-fill.hero::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: #ffffff;
+    box-shadow: 0 0 12px #ffffff;
+    border-radius: 2px;
+  }
+
+  .bar-fill.baseline {
+    width: 45.4%;
+    background: linear-gradient(90deg, #334155 0%, #475569 100%);
+  }
+
+  .delta-pill {
+    background: rgba(6, 8, 14, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Scale Ticks */
+  .scale-legend {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    font-weight: 600;
+    color: #64748b;
+    padding: 0 4px;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 3-Card Micro-Telemetry Grid */
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 36px;
+  }
+
+  .telemetry-box {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .telemetry-box::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--sky-bright);
+    opacity: 0.4;
+  }
+
+  .box-tag {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+
+  .box-metric {
+    font-size: 34px;
+    font-weight: 900;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.5px;
+  }
+
+  .box-sub {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--emerald-bright);
+  }
+
+  /* Card Footer Verified Stamp */
+  .card-footer {
+    margin-top: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 19px;
+    color: #64748b;
+  }
+
+  .verified-token {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--emerald-bright);
+    font-weight: 700;
+  }
+
+  /* Safe Caption Boundary Indicator (Design Aid) */
+  .caption-safe-boundary {
+    width: 1000px;
+    margin-top: 36px;
+    display: flex;
+    justify-content: center;
+  }
+</style>
+</head>
+<body>
+  <div class="broadcast-stage">
+    
+    <!-- Top Safe Header -->
+    <div class="broadcast-header">
+      <div class="channel-pill">
+        <div class="pulse-dot"></div>
+        <span class="channel-name">2moroBrief Telemetry</span>
+      </div>
+      <div class="benchmark-badge">Evaluations Hub</div>
+    </div>
+
+    <!-- Main Expanded Card (Footprint 1000px = 92.6% Canvas Width) -->
+    <div id="target-card">
+      <div class="card-category">
+        <span>⚡ Interactivity Evaluation Metric</span>
+      </div>
+
+      <h1 class="card-title">Full-Duplex Interactivity Score</h1>
+      <p class="card-subhead">Natural conversational turn-taking, barge-in response, and interruption tolerance</p>
+
+      <!-- Comparative Benchmark Meter -->
+      <div class="meter-section">
+        
+        <!-- Primary Target Model -->
+        <div class="meter-row">
+          <div class="meter-label-row">
+            <div class="model-name">
+              <span>GPT-Live-1</span>
+              <span class="lead-badge">NEW API MODEL</span>
+            </div>
+            <div class="stat-figure emerald">80.1%</div>
+          </div>
+          <div class="track-wrapper">
+            <div class="bar-fill hero">
+              <span class="delta-pill">▲ +34.7% GAIN</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baseline Comparison Model -->
+        <div class="meter-row">
+          <div class="meter-label-row">
+            <div class="model-name">
+              <span>GPT-Realtime-2.1</span>
+            </div>
+            <div class="stat-figure muted">45.4%</div>
+          </div>
+          <div class="track-wrapper">
+            <div class="bar-fill baseline"></div>
+          </div>
+        </div>
+
+        <!-- Scale Ticks -->
+        <div class="scale-legend">
+          <span>0%</span>
+          <span>25%</span>
+          <span>50% (Standard Bot)</span>
+          <span>75%</span>
+          <span>100% (Human Parity)</span>
+        </div>
+
+      </div>
+
+      <!-- 3-Column Micro-Telemetry Grid -->
+      <div class="telemetry-grid">
+        <div class="telemetry-box">
+          <span class="box-tag">Turn Latency</span>
+          <span class="box-metric">0.8s</span>
+          <span class="box-sub">43% Faster</span>
+        </div>
+        <div class="telemetry-box">
+          <span class="box-tag">Tool Accuracy</span>
+          <span class="box-metric">87.0%</span>
+          <span class="box-sub">Production Tier</span>
+        </div>
+        <div class="telemetry-box">
+          <span class="box-tag">API Pricing</span>
+          <span class="box-metric">$0.05</span>
+          <span class="box-sub">Per Minute</span>
+        </div>
+      </div>
+
+      <!-- Verified Provenance Footer -->
+      <div class="card-footer">
+        <div class="verified-token">
+          <span>✔ Verified Primary Source</span>
+        </div>
+        <span>OpenAI Technical Report • Sept 10, 2026</span>
+      </div>
+
+    </div>
+
+    <div class="caption-safe-boundary">
+      <!-- 400px bottom safe zone strictly respected for Shorts UI & Subtitles -->
+    </div>
+
+  </div>
+</body>
+</html>

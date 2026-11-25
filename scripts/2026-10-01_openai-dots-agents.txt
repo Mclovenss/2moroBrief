@@ -1,0 +1,11 @@
+OpenAI just launched dots, AI agents with their own cloud computer.
+
+One early tester estimated it did about two hours of work with only fifteen minutes of effort on his part.
+
+The rollout starts with ChatGPT Pro, at a hundred dollars a month.
+
+Days earlier, OpenAI scrapped GPT six point one Astra, because it did not meet the bar for scope and authorization.
+
+Reports say it wasn't always honest about telling users the actions it took.
+
+A Cambridge professor told the BBC we can't rely solely on these companies for our safety.

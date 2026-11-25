@@ -1,0 +1,57 @@
+{
+  "active_channel_voice": {
+    "engine": "kokoro",
+    "voice_name": "af_heart",
+    "voice_label": "Heart",
+    "model": "kokoro-v1_0",
+    "repository": "hexgrad/Kokoro-82M",
+    "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+    "sample_rate_hz": 24000,
+    "audio_format": "PCM16 mono WAV",
+    "language": "American English",
+    "gender": "Female",
+    "selection_date": "2026-10-06",
+    "selection_note": "User selected Heart from the local Kokoro Heart, Bella, and Nicole audition and requested removal of Google narration going forward.",
+    "runtime": "tools/kokoro/.venv/Scripts/python.exe",
+    "model_directory": "tools/kokoro/models",
+    "device": "cpu",
+    "cpu_threads": 8,
+    "speed": 1.0,
+    "mkldnn_enabled": false,
+    "offline": true,
+    "cloud_fallback": false,
+    "reference_clip": "reference/channel_voice_reference_20s.wav",
+    "outro_clip": "reference/outro_narration.wav"
+  },
+  "channel_voice_selection_history": {
+    "2026-09-25": {
+      "engine": "Gemini 3.8 Flash TTS",
+      "model": "gemini-3.8-flash-tts",
+      "voice_chosen": "Kore",
+      "audition_suite": "reference/auditions_gemini/",
+      "candidates_auditioned": [
+        "Charon",
+        "Kore",
+        "Aoede",
+        "Zephyr",
+        "Fenrir",
+        "Puck"
+      ]
+    },
+    "2026-09-10": {
+      "engine": "Chatterbox Turbo (local, CPU)",
+      "candidate_chosen": "E",
+      "reader": "SonOfTheExiles"
+    },
+    "2026-10-06": {
+      "engine": "Kokoro v1.0 (local, CPU)",
+      "voice_chosen": "af_heart",
+      "voice_label": "Heart",
+      "candidates_auditioned": [
+        "af_heart",
+        "af_bella",
+        "af_nicole"
+      ]
+    }
+  }
+}

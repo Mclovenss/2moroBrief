@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Tailwind's preflight resets img to max-width:100%, which silently caps any
+   <Img> narrower than its containing block regardless of an explicit px width
+   -- corrupts crop/pan math with no visible error (reproduced in
+   EvidenceCardSlide: content cut short of the card edge). Every image here is
+   a Remotion <Img> under explicit pixel control, never a responsive one, so
+   disable the reset project-wide instead of re-adding this override in every
+   slide component. */
+img {
+  max-width: none;
+  max-height: none;
+}

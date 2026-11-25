@@ -1,0 +1,212 @@
+[
+  {
+    "file": "f18_radar_hud.png",
+    "subject": "Navy FLIR Targeting Pod",
+    "lanes": [
+      "uap",
+      "conspiracy",
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "jet",
+      "navy",
+      "radar",
+      "camera",
+      "sensor",
+      "military",
+      "flight",
+      "airspace",
+      "pilot",
+      "uap",
+      "ufo"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "tic_tac_uap.png",
+    "subject": "Unidentified UAP Craft",
+    "lanes": [
+      "uap",
+      "scifi",
+      "supernatural"
+    ],
+    "keywords": [
+      "ufo",
+      "uap",
+      "craft",
+      "alien",
+      "aerial",
+      "object",
+      "unidentified",
+      "phenomena",
+      "sky",
+      "sighting"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "classified_dossier.png",
+    "subject": "Declassified Archive File",
+    "lanes": [
+      "uap",
+      "conspiracy",
+      "supernatural"
+    ],
+    "keywords": [
+      "file",
+      "archive",
+      "declassified",
+      "cia",
+      "fbi",
+      "foia",
+      "document",
+      "record",
+      "report",
+      "secret",
+      "project",
+      "investigation",
+      "government"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "voyager_probe.png",
+    "subject": "Deep Space Dish Probe",
+    "lanes": [
+      "scifi",
+      "tech",
+      "uap"
+    ],
+    "keywords": [
+      "space",
+      "nasa",
+      "probe",
+      "satellite",
+      "signal",
+      "radio",
+      "antenna",
+      "orbit",
+      "cosmic",
+      "telescope",
+      "interstellar",
+      "planet",
+      "moon",
+      "mars"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "rtg_battery.png",
+    "subject": "Nuclear Power Core",
+    "lanes": [
+      "tech",
+      "scifi",
+      "conspiracy"
+    ],
+    "keywords": [
+      "power",
+      "energy",
+      "nuclear",
+      "reactor",
+      "fusion",
+      "quantum",
+      "engine",
+      "propulsion",
+      "battery",
+      "physics",
+      "lab"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "golden_record.png",
+    "subject": "Interstellar Signal Disc",
+    "lanes": [
+      "scifi",
+      "uap",
+      "supernatural"
+    ],
+    "keywords": [
+      "message",
+      "alien",
+      "seti",
+      "signal",
+      "record",
+      "ancient",
+      "mystery",
+      "history",
+      "humanity",
+      "interstellar",
+      "artifact"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "linux_shield.png",
+    "subject": "Quantum Cyber Shield",
+    "lanes": [
+      "tech",
+      "scifi",
+      "conspiracy"
+    ],
+    "keywords": [
+      "cyber",
+      "security",
+      "ai",
+      "shield",
+      "defense",
+      "surveillance",
+      "software",
+      "digital",
+      "network",
+      "system"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "signing_key.png",
+    "subject": "Microchip & Cipher Key",
+    "lanes": [
+      "tech",
+      "conspiracy",
+      "scifi"
+    ],
+    "keywords": [
+      "chip",
+      "quantum",
+      "ai",
+      "code",
+      "encryption",
+      "secret",
+      "key",
+      "hardware",
+      "processor",
+      "algorithm",
+      "brain"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "server_blade.png",
+    "subject": "Supercomputer Server Node",
+    "lanes": [
+      "tech",
+      "scifi",
+      "conspiracy"
+    ],
+    "keywords": [
+      "computer",
+      "server",
+      "data",
+      "ai",
+      "simulation",
+      "model",
+      "machine",
+      "supercomputer",
+      "database",
+      "lab"
+    ],
+    "provenance": "Verified reusable conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  }
+]

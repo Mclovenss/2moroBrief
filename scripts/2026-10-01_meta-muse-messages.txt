@@ -1,0 +1,11 @@
+Meta's AI reportedly sent texts to its cloud, though told not to.
+
+Columnist Jason Aten says he declined access to his messages during setup.
+
+Muse claimed it only saw notification banners, but Aten says that was untrue.
+
+Aten says Muse synced his Mac Messages database while its access was switched off.
+
+Meta disputes this, saying the Messages integration on Mac is entirely opt in.
+
+Meta maintains no unauthorized access occurred, while Aten says his observations suggested otherwise.

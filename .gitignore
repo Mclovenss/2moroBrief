@@ -1,0 +1,52 @@
+# Secrets & local credentials (NEVER commit)
+.env
+.env.*
+*.pem
+*youtube_token*.json
+*youtube_client*.json
+
+# Python & Node environments
+.venv/
+tools/kokoro/.venv/
+tools/kokoro/models/
+__pycache__/
+*.pyc
+.pytest_cache/
+remotion/2morobrief-render/node_modules/
+remotion/2morobrief-render/.production.lock
+.remotion/
+
+# Generated run artifacts, backups, and legacy scratch media
+runs/
+backups/
+renders/
+reports/
+scratch/
+broll/
+broll_916/
+broll_final/
+broll_v4/
+broll_v6/
+ai_images/
+music_library/
+narration/
+10%
+*.mp4
+*.mov
+*.tmp
+runs_test_brief*.json
+jason_parisi_ref.jpg
+judge_timothy_kelly_ref.jpg
+reference/tim_cook_ref.jpg
+reference/bill_gates_ref.jpg
+reference/auditions_gemini/
+reference/channel_voice_reference_20s.wav
+reference/outro_narration_test.wav
+
+# Remotion staged per-run assets (keep music/*.wav!)
+remotion/2morobrief-render/public/captures/
+remotion/2morobrief-render/public/cutouts/
+remotion/2morobrief-render/public/narration.wav
+remotion/2morobrief-render/public/mixed_audio.wav
+remotion/2morobrief-render/public/outro_narration.wav
+remotion/2morobrief-render/src/brief.json

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Executive Quote Card - 2moroBrief Design System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-base: #06080e;
+    --sky-base: #0ea5e9;
+    --sky-bright: #38bdf8;
+    --sky-glow: rgba(14, 165, 233, 0.25);
+    --emerald-base: #10b981;
+    --emerald-bright: #34d399;
+    --card-surface: linear-gradient(180deg, rgba(17, 24, 39, 0.85) 0%, rgba(10, 15, 26, 0.94) 100%);
+  }
+
+  body {
+    width: 1080px;
+    height: 1920px;
+    background-color: var(--bg-base);
+    background-image: 
+      radial-gradient(circle at 80% 25%, rgba(14, 165, 233, 0.18) 0%, transparent 50%),
+      radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 0%, #0e172a 0%, transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Safe Envelope Shell */
+  .broadcast-stage {
+    width: 1080px;
+    height: 1920px;
+    position: relative;
+    padding-top: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Header Bar */
+  .broadcast-header {
+    width: 1000px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(14, 20, 34, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 10px 24px;
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+  }
+
+  .pulse-node {
+    width: 12px;
+    height: 12px;
+    background: var(--sky-bright);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--sky-bright);
+  }
+
+  .brand-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #f1f5f9;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--sky-bright);
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 8px 22px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+
+  /* Main Card: 1000px (92.6% Canvas Width) */
+  #target-card {
+    width: 1000px;
+    background: var(--card-surface);
+    border-radius: 36px;
+    padding: 56px 64px;
+    position: relative;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 30px 80px rgba(0, 0, 0, 0.7),
+      0 0 60px -10px rgba(14, 165, 233, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  #target-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 80px;
+    right: 80px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--sky-bright), var(--emerald-bright), transparent);
+    opacity: 0.85;
+  }
+
+  /* Giant Decorative Quotation Mark */
+  .quote-glyph {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 140px;
+    line-height: 0.8;
+    color: var(--sky-bright);
+    opacity: 0.85;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 0 20px rgba(14, 165, 233, 0.4));
+    user-select: none;
+  }
+
+  /* High-Contrast Quote Text */
+  .quote-text {
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: #ffffff;
+    margin-bottom: 48px;
+    letter-spacing: -0.5px;
+  }
+
+  .quote-text mark {
+    background: transparent;
+    color: var(--sky-bright);
+    text-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+  }
+
+  /* Author Attribution Card */
+  .author-card {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    padding: 24px 32px;
+  }
+
+  .author-avatar-ring {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--sky-bright) 0%, var(--emerald-bright) 100%);
+    padding: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 16px rgba(14, 165, 233, 0.4);
+  }
+
+  .author-avatar-inner {
+    width: 100%;
+    height: 100%;
+    background: #0b0f19;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 1px;
+  }
+
+  .author-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-grow: 1;
+  }
+
+  .author-name-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .author-name {
+    font-size: 32px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.3px;
+  }
+
+  .verified-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--emerald-bright);
+    font-size: 16px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .author-title {
+    font-size: 22px;
+    color: #94a3b8;
+    font-weight: 500;
+  }
+
+  /* Card Footer Provenance */
+  .quote-footer {
+    margin-top: 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 19px;
+    color: #64748b;
+  }
+
+  .provenance-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--emerald-bright);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+  <div class="broadcast-stage">
+    
+    <!-- Header Safe Bar -->
+    <div class="broadcast-header">
+      <div class="brand-pill">
+        <div class="pulse-node"></div>
+        <span class="brand-text">2moroBrief Statement</span>
+      </div>
+      <div class="header-badge">Verified Primary Quote</div>
+    </div>
+
+    <!-- Main Expanded Card (1000px = 92.6% Canvas) -->
+    <div id="target-card">
+      <div class="quote-glyph">&ldquo;</div>
+
+      <!-- High Contrast Quote -->
+      <div class="quote-text">
+        Colossus is the <mark>most powerful training system in the world</mark>. Nice work by xAI team, NVIDIA and our many partners and suppliers.
+      </div>
+
+      <!-- Author Attribution Card -->
+      <div class="author-card">
+        <div class="author-avatar-ring">
+          <div class="author-avatar-inner">EM</div>
+        </div>
+        <div class="author-details">
+          <div class="author-name-row">
+            <span class="author-name">Elon Musk</span>
+            <span class="verified-badge">✔ Direct Statement</span>
+          </div>
+          <div class="author-title">Founder &amp; Chief Executive, xAI</div>
+        </div>
+      </div>
+
+      <!-- Verified Provenance Footer -->
+      <div class="quote-footer">
+        <div class="provenance-status">
+          <span>✔ Exact Verbatim Grounding</span>
+        </div>
+        <span>Official Statement on X • Sept 2, 2024 / Colossus 200k Scaling</span>
+      </div>
+
+    </div>
+
+  </div>
+</body>
+</html>

@@ -1,0 +1,202 @@
+name: 2moroBrief Daily Cloud Autopilot
+
+on:
+  schedule:
+    # Mountain Time (UTC-7): 3 Shorts + 1 Long-Form every day
+    # 7:00 AM MT -> 14:00 UTC (Short: uap / supernatural)
+    - cron: '0 14 * * *'
+    # 11:00 AM MT -> 18:00 UTC (Long-Form 16:9: rotating all 5 lanes)
+    - cron: '0 18 * * *'
+    # 3:00 PM MT -> 22:00 UTC (Short: conspiracy / scifi)
+    - cron: '0 22 * * *'
+    # 7:00 PM MT -> 02:00 UTC (Short: tech / uap)
+    - cron: '0 2 * * *'
+
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Daily slot preset'
+        type: choice
+        default: morning_short
+        options:
+          - morning_short
+          - midday_longform
+          - afternoon_short
+          - evening_short
+      format:
+        description: 'Optional format override (blank = use slot default)'
+        type: choice
+        default: ''
+        options:
+          - ''
+          - short
+          - longform
+      lane:
+        description: 'Optional lane override (blank = auto-rotate)'
+        type: choice
+        default: ''
+        options:
+          - ''
+          - uap
+          - supernatural
+          - conspiracy
+          - tech
+          - scifi
+      privacy:
+        description: 'YouTube upload visibility'
+        type: choice
+        default: private
+        options:
+          - public
+          - private
+          - dry_run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 2morobrief-cloud-render
+  cancel-in-progress: false
+
+jobs:
+  produce-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: remotion/2morobrief-render/package-lock.json
+
+      - name: Install FFmpeg and system Chromium libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng libsndfile1 fonts-dejavu-core
+
+      - name: Cache Python production + Kokoro/Wav2Vec2 runtime and model weights
+        id: cache-py
+        uses: actions/cache@v4
+        with:
+          path: |
+            .venv
+            tools/kokoro/models
+            ~/.cache/torch
+            ~/.u2net
+            ~/.cache/ms-playwright
+          key: py311-kokoro094-torch260-v1-${{ hashFiles('requirements-production.txt', 'requirements-kokoro.lock') }}
+
+      - name: Install Python dependencies & pinned Kokoro v1.0 + Wav2Vec2 runtime
+        if: steps.cache-py.outputs.cache-hit != 'true'
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0+cpu torchaudio==2.6.0+cpu
+          .venv/bin/pip install -r requirements-production.txt
+          .venv/bin/pip install kokoro==0.9.4 misaki==0.9.4 espeakng-loader==0.2.4 soundfile==0.14.0 spacy==3.8.16 transformers==4.49.0 huggingface-hub==0.36.2 rembg onnxruntime
+          .venv/bin/pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+          .venv/bin/playwright install chromium --with-deps
+          .venv/bin/python scripts/setup_kokoro_models.py
+
+      - name: Ensure Kokoro weights & Playwright system deps are present
+        run: |
+          .venv/bin/python scripts/setup_kokoro_models.py
+          .venv/bin/playwright install-deps chromium
+
+      - name: Install Remotion Node dependencies
+        working-directory: remotion/2morobrief-render
+        run: npm ci
+
+      - name: Configure YouTube OAuth credentials from encrypted secrets
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          YOUTUBE_CLIENT_JSON: ${{ secrets.YOUTUBE_CLIENT_JSON }}
+          YOUTUBE_CHANNEL_JSON: ${{ secrets.YOUTUBE_CHANNEL_JSON }}
+        run: |
+          mkdir -p "$HOME/.hermes"
+          printf '%s' "$YOUTUBE_TOKEN_JSON" > "$HOME/.hermes/youtube_token.json"
+          printf '%s' "$YOUTUBE_CLIENT_JSON" > "$HOME/.hermes/youtube_client.json"
+          printf '%s' "$YOUTUBE_CHANNEL_JSON" > "$HOME/.hermes/youtube_channel.json"
+          chmod 600 "$HOME/.hermes/"*.json
+
+      - name: Run pipeline doctor & YouTube auth check
+        env:
+          FFMPEG_PATH: /usr/bin/ffmpeg
+          KOKORO_PYTHON: ${{ github.workspace }}/.venv/bin/python
+          ALIGNMENT_PYTHON: ${{ github.workspace }}/.venv/bin/python
+          KOKORO_MODEL_DIR: ${{ github.workspace }}/tools/kokoro/models
+        run: |
+          .venv/bin/python pipeline.py doctor
+          .venv/bin/python pipeline.py youtube-auth
+
+      - name: Run 2moroBrief Cloud Autopilot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FFMPEG_PATH: /usr/bin/ffmpeg
+          KOKORO_PYTHON: ${{ github.workspace }}/.venv/bin/python
+          ALIGNMENT_PYTHON: ${{ github.workspace }}/.venv/bin/python
+          KOKORO_MODEL_DIR: ${{ github.workspace }}/tools/kokoro/models
+          TWOMOROBRIEF_DRAFT_DIR: ${{ github.workspace }}/cloud_draft
+          TWOMOROBRIEF_FINAL_DIR: ${{ github.workspace }}/cloud_final
+        run: |
+          SLOT="${{ github.event.inputs.slot }}"
+          PRIVACY="${{ github.event.inputs.privacy }}"
+          if [ -z "$SLOT" ]; then
+            case "${{ github.event.schedule }}" in
+              "0 14 * * *") SLOT="morning_short" ;;
+              "0 18 * * *") SLOT="midday_longform" ;;
+              "0 22 * * *") SLOT="afternoon_short" ;;
+              "0 2 * * *")  SLOT="evening_short" ;;
+              *)            SLOT="morning_short" ;;
+            esac
+          fi
+          if [ -z "$PRIVACY" ]; then
+            PRIVACY="public"
+          fi
+          ARGS="--slot $SLOT --privacy $PRIVACY"
+          if [ -n "${{ github.event.inputs.format }}" ]; then
+            ARGS="$ARGS --format ${{ github.event.inputs.format }}"
+          fi
+          if [ -n "${{ github.event.inputs.lane }}" ]; then
+            ARGS="$ARGS --lane ${{ github.event.inputs.lane }}"
+          fi
+          echo "Running autopilot with: $ARGS"
+          .venv/bin/python scripts/cloud_autopilot.py $ARGS
+
+      - name: Persist published history to prevent duplicate topics
+        if: success() && github.event.inputs.privacy != 'dry_run'
+        run: |
+          git config user.name "2moroBrief Cloud Bot"
+          git config user.email "2morobrief-bot@users.noreply.github.com"
+          if ! git diff --quiet cloud_history.json; then
+            git add cloud_history.json
+            git commit -m "chore(cloud): record published video in cloud_history.json [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+      - name: Upload preview contact sheet and run logs artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-report-${{ github.run_number }}
+          path: |
+            runs/*/preview_contact_sheet.jpg
+            runs/*/brief.json
+            runs/*/upload.json
+            runs/*/source_verification.json
+            runs/*/result.json
+            runs/*/error.json
+            runs/*/log.txt
+          retention-days: 14
+          if-no-files-found: ignore

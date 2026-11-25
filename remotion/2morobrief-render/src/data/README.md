@@ -1,0 +1,1 @@
+Land outlines: Natural Earth ne_110m_land.geojson, public domain. Retrieved 2026-09-12 from https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson . Decorative globe and satellites are not live telemetry or to-scale orbital data.

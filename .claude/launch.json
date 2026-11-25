@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "remotion-studio",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "remotion/2morobrief-render", "run", "dev", "--", "--port", "3210"],
+      "port": 3210
+    }
+  ]
+}

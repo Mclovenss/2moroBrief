@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architecture Pipeline Flow Nodes - 2moroBrief Design System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-base: #06080e;
+    --sky-base: #0ea5e9;
+    --sky-bright: #38bdf8;
+    --sky-glow: rgba(14, 165, 233, 0.25);
+    --emerald-base: #10b981;
+    --emerald-bright: #34d399;
+    --violet-base: #8b5cf6;
+    --violet-bright: #a855f7;
+    --card-surface: linear-gradient(180deg, rgba(17, 24, 39, 0.82) 0%, rgba(10, 15, 26, 0.90) 100%);
+  }
+
+  body {
+    width: 1080px;
+    height: 1920px;
+    background-color: var(--bg-base);
+    /* Ambient Aurora & Technical Dot Texture */
+    background-image: 
+      radial-gradient(circle at 80% 20%, rgba(14, 165, 233, 0.18) 0%, transparent 45%),
+      radial-gradient(circle at 20% 75%, rgba(139, 92, 246, 0.14) 0%, transparent 45%),
+      radial-gradient(ellipse at 50% 0%, #0e172a 0%, transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Safe Envelope (Top 140px, Bottom 380px) */
+  .broadcast-stage {
+    width: 1080px;
+    height: 1920px;
+    position: relative;
+    padding-top: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Broadcast Header Bar */
+  .broadcast-header {
+    width: 1000px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(14, 20, 34, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 10px 24px;
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+  }
+
+  .pulse-node {
+    width: 12px;
+    height: 12px;
+    background: var(--sky-bright);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--sky-bright);
+  }
+
+  .brand-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #f1f5f9;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--emerald-bright);
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 8px 22px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+
+  /* Main Glassmorphic Container */
+  #target-card {
+    width: 1000px;
+    background: var(--card-surface);
+    border-radius: 36px;
+    padding: 52px 56px;
+    position: relative;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 30px 80px rgba(0, 0, 0, 0.7),
+      0 0 60px -10px rgba(14, 165, 233, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  #target-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 80px;
+    right: 80px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--sky-bright), var(--violet-bright), transparent);
+    opacity: 0.85;
+  }
+
+  .tag-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--sky-bright);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .headline {
+    font-size: 48px;
+    font-weight: 800;
+    line-height: 1.22;
+    color: #ffffff;
+    margin-bottom: 14px;
+    letter-spacing: -0.5px;
+  }
+
+  .subhead {
+    font-size: 26px;
+    line-height: 1.45;
+    color: #94a3b8;
+    margin-bottom: 40px;
+  }
+
+  /* Pipeline Node Architecture */
+  .flow-container {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    gap: 0;
+  }
+
+  .flow-node {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    padding: 28px 32px;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  }
+
+  .flow-node.active {
+    background: rgba(14, 25, 45, 0.75);
+    border-color: rgba(56, 189, 248, 0.35);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(14, 165, 233, 0.15);
+  }
+
+  .node-index {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.25) 0%, rgba(16, 185, 129, 0.25) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    color: #ffffff;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .node-body {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .node-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .node-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: -0.3px;
+  }
+
+  .node-telemetry-badge {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--emerald-bright);
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    padding: 4px 14px;
+    border-radius: 8px;
+    letter-spacing: 0.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .node-desc {
+    font-size: 22px;
+    line-height: 1.45;
+    color: #cbd5e1;
+  }
+
+  .node-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 19px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+
+  .node-meta strong {
+    color: var(--sky-bright);
+  }
+
+  /* Connector Pulse Line */
+  .connector-wrapper {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding-left: 56px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .connector-line {
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(180deg, var(--sky-bright) 0%, var(--emerald-bright) 100%);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    position: relative;
+  }
+
+  .connector-arrow {
+    position: absolute;
+    bottom: -6px;
+    left: -5px;
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid var(--emerald-bright);
+    filter: drop-shadow(0 0 6px var(--emerald-bright));
+  }
+
+  .connector-tag {
+    margin-left: 24px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Footer Specs */
+  .pipeline-footer {
+    margin-top: 36px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 19px;
+    color: #64748b;
+  }
+
+  .footer-live-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--emerald-bright);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+  <div class="broadcast-stage">
+    
+    <!-- Broadcast Safe Header -->
+    <div class="broadcast-header">
+      <div class="brand-pill">
+        <div class="pulse-node"></div>
+        <span class="brand-text">2moroBrief Architecture</span>
+      </div>
+      <div class="header-badge">Live Telemetry</div>
+    </div>
+
+    <!-- Main Expanded Card (92.6% Canvas Width) -->
+    <div id="target-card">
+      <div class="tag-label">
+        <span>⚡ Full-Duplex Speech Engine</span>
+      </div>
+
+      <h1 class="headline">Zero-Interruption Audio Pipeline</h1>
+      <p class="subhead">Continuous bidirectional streaming replacing cascaded ASR, LLM, and TTS bottlenecks</p>
+
+      <!-- Flow Nodes -->
+      <div class="flow-container">
+
+        <!-- Stage 01 -->
+        <div class="flow-node">
+          <div class="node-index">01</div>
+          <div class="node-body">
+            <div class="node-header">
+              <span class="node-title">Bidirectional PCM Ingestion</span>
+              <span class="node-telemetry-badge">24kHz Audio</span>
+            </div>
+            <p class="node-desc">Continuous streaming microphone input with instant voice activity detection and local noise suppression.</p>
+            <div class="node-meta">
+              <span>Barge-in: <strong>Instant Trigger</strong></span>
+              <span>•</span>
+              <span>Buffer Delay: <strong>&lt; 5ms</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connector -->
+        <div class="connector-wrapper">
+          <div class="connector-line">
+            <div class="connector-arrow"></div>
+          </div>
+          <span class="connector-tag">Direct Latent Projection</span>
+        </div>
+
+        <!-- Stage 02 -->
+        <div class="flow-node active">
+          <div class="node-index" style="border-color: var(--sky-bright);">02</div>
+          <div class="node-body">
+            <div class="node-header">
+              <span class="node-title">GPT-Live-1 Multimodal Transformer</span>
+              <span class="node-telemetry-badge" style="background: rgba(14,165,233,0.18); color: var(--sky-bright); border-color: rgba(56,189,248,0.4);">
+                Simultaneous Processing
+              </span>
+            </div>
+            <p class="node-desc">Single unified neural network generates conversational voice tokens while actively listening to incoming audio.</p>
+            <div class="node-meta">
+              <span>Turn Latency: <strong>0.8 Seconds</strong></span>
+              <span>•</span>
+              <span>Interactivity: <strong>80.1% Score</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connector -->
+        <div class="connector-wrapper">
+          <div class="connector-line">
+            <div class="connector-arrow"></div>
+          </div>
+          <span class="connector-tag">Low-Jitter WebSocket Stream</span>
+        </div>
+
+        <!-- Stage 03 -->
+        <div class="flow-node">
+          <div class="node-index">03</div>
+          <div class="node-body">
+            <div class="node-header">
+              <span class="node-title">Realtime Voice Synthesis &amp; Dispatch</span>
+              <span class="node-telemetry-badge">12 Native Voices</span>
+            </div>
+            <p class="node-desc">Expressive low-latency audio packet delivery with automated cancellation upon user interruption.</p>
+            <div class="node-meta">
+              <span>Tool Accuracy: <strong>87.0%</strong></span>
+              <span>•</span>
+              <span>Pricing: <strong>$0.05 / min</strong></span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Telemetry -->
+      <div class="pipeline-footer">
+        <div class="footer-live-status">
+          <span>✔ Production API Protocol Spec</span>
+        </div>
+        <span>OpenAI Realtime Infrastructure • Verified Primary Source</span>
+      </div>
+
+    </div>
+
+  </div>
+</body>
+</html>

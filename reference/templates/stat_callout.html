@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stat Callout - 2moroBrief Design System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-base: #06080e;
+    --emerald-base: #10b981;
+    --emerald-bright: #34d399;
+    --emerald-glow: rgba(16, 185, 129, 0.35);
+    --sky-base: #0ea5e9;
+    --sky-bright: #38bdf8;
+    --card-surface: linear-gradient(180deg, rgba(17, 24, 39, 0.85) 0%, rgba(10, 15, 26, 0.92) 100%);
+  }
+
+  body {
+    width: 1080px;
+    height: 1920px;
+    background-color: var(--bg-base);
+    background-image: 
+      radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.16) 0%, transparent 55%),
+      radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.15) 0%, transparent 45%),
+      radial-gradient(ellipse at 50% 0%, #0e172a 0%, transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Safe Zone Shell */
+  .broadcast-stage {
+    width: 1080px;
+    height: 1920px;
+    position: relative;
+    padding-top: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Header Bar */
+  .broadcast-header {
+    width: 1000px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(14, 20, 34, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 10px 24px;
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+  }
+
+  .pulse-node {
+    width: 12px;
+    height: 12px;
+    background: var(--emerald-bright);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--emerald-bright);
+  }
+
+  .brand-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #f1f5f9;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--sky-bright);
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 8px 22px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+
+  /* Main Card (92.6% Canvas Width = 1000px) */
+  #target-card {
+    width: 1000px;
+    background: var(--card-surface);
+    border-radius: 36px;
+    padding: 64px 60px;
+    position: relative;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 30px 80px rgba(0, 0, 0, 0.7),
+      0 0 70px -10px rgba(16, 185, 129, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  #target-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 80px;
+    right: 80px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--emerald-bright), var(--sky-bright), transparent);
+    opacity: 0.85;
+  }
+
+  .metric-category {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--emerald-bright);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  /* Massive Tabular Figure */
+  .hero-stat-display {
+    font-size: 156px;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -3px;
+    background: linear-gradient(180deg, #ffffff 40%, var(--emerald-bright) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 36px rgba(16, 185, 129, 0.45));
+    margin-bottom: 16px;
+  }
+
+  /* Delta Comparison Pill */
+  .delta-callout-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: var(--emerald-bright);
+    font-size: 22px;
+    font-weight: 800;
+    padding: 10px 24px;
+    border-radius: 999px;
+    letter-spacing: 1px;
+    margin-bottom: 32px;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+  }
+
+  .delta-arrow {
+    font-size: 20px;
+  }
+
+  /* Metric Definition Block */
+  .metric-definition {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 24px;
+    padding: 32px 36px;
+    margin-bottom: 36px;
+    text-align: left;
+  }
+
+  .metric-headline {
+    font-size: 34px;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+  }
+
+  .metric-paragraph {
+    font-size: 24px;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+
+  /* Micro Benchmark Comparison Table */
+  .baseline-comparison {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .baseline-item {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+  }
+
+  .item-label {
+    font-size: 20px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  .item-val {
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Verified Footer */
+  .footer-provenance {
+    width: 100%;
+    margin-top: 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 19px;
+    color: #64748b;
+  }
+
+  .verified-stamp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--emerald-bright);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+  <div class="broadcast-stage">
+    
+    <!-- Top Header Safe Bar -->
+    <div class="broadcast-header">
+      <div class="brand-pill">
+        <div class="pulse-node"></div>
+        <span class="brand-text">2moroBrief Data</span>
+      </div>
+      <div class="header-badge">Benchmark Telemetry</div>
+    </div>
+
+    <!-- Main Expanded Card (1000px = 92.6% Canvas) -->
+    <div id="target-card">
+      <div class="metric-category">Verified Benchmark Metric</div>
+
+      <!-- Giant Glowing Tabular Number -->
+      <div class="hero-stat-display">80.1%</div>
+
+      <!-- Delta Comparison Pill -->
+      <div class="delta-callout-pill">
+        <span class="delta-arrow">▲</span>
+        <span>+34.7% GAIN OVER PREDECESSOR</span>
+      </div>
+
+      <!-- Contextual Explanation Container -->
+      <div class="metric-definition">
+        <div class="metric-headline">Full-Duplex Interactivity Benchmark</div>
+        <p class="metric-paragraph">
+          Measures instantaneous conversational turn-taking and natural speech interruption tolerance across multi-turn human evaluation dialogues.
+        </p>
+      </div>
+
+      <!-- Comparison Metrics Grid -->
+      <div class="baseline-comparison">
+        <div class="baseline-item">
+          <span class="item-label">GPT-Live-1</span>
+          <span class="item-val" style="color: var(--emerald-bright);">80.1%</span>
+        </div>
+        <div class="baseline-item">
+          <span class="item-label">GPT-Realtime-2.1</span>
+          <span class="item-val">45.4%</span>
+        </div>
+      </div>
+
+      <!-- Verified Provenance Footer -->
+      <div class="footer-provenance">
+        <div class="verified-stamp">
+          <span>✔ Verified Primary Source Telemetry</span>
+        </div>
+        <span>OpenAI Technical Evaluations • Sept 10, 2026</span>
+      </div>
+
+    </div>
+
+  </div>
+</body>
+</html>

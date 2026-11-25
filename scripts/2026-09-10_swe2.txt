@@ -1,0 +1,7 @@
+There's a new player in AI coding, and it just closed the gap on the biggest names in the industry.
+
+Cognition, the company behind the AI coding agent Devin, just released SWE-2. It scores almost identical to Anthropic's top model on real coding benchmarks, within a single point. But here's the number that matters: it costs 64 percent less to run.
+
+That's not a small tweak. That's a company proving you don't need the biggest, most expensive model to compete at the frontier. You need the smartest training.
+
+SWE-2 is live right now in Devin's desktop and command line tools. If you're building with AI coding agents, this is the one to watch.
