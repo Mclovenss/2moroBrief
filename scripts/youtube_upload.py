@@ -105,13 +105,20 @@ def metadata(package):
     if not isinstance(hashtags, list) or not 1 <= len(hashtags) <= 5 or any(not isinstance(h, str) or not re.fullmatch(r'#[\w]+', h) for h in hashtags):
         raise ValueError('Provide 1-5 hashtags, e.g. #AINews.')
     title = title.strip()
-    title_hashtags = {h.casefold() for h in re.findall(r'#[\w]+', title)}
-    for hashtag in hashtags:
-        if hashtag.casefold() not in title_hashtags:
-            title += ' ' + hashtag
-            title_hashtags.add(hashtag.casefold())
-    if len(title) > 100:
-        raise ValueError('SEO title including required hashtags exceeds 100 characters; shorten the title or choose fewer relevant hashtags in upload.json.')
+    is_longform = brief.get('format') == 'longform'
+    if is_longform:
+        # Long-Form videos keep hashtags in the description only — hashtags in widescreen titles hurt Browse/Home CTR.
+        title = re.sub(r'(?:\s+#[\w]+)+\s*$', '', title).strip()
+        if not 1 <= len(title) <= 100:
+            raise ValueError('Longform SEO title must be 1-100 characters.')
+    else:
+        title_hashtags = {h.casefold() for h in re.findall(r'#[\w]+', title)}
+        for hashtag in hashtags:
+            if hashtag.casefold() not in title_hashtags:
+                title += ' ' + hashtag
+                title_hashtags.add(hashtag.casefold())
+        if len(title) > 100:
+            raise ValueError('SEO title including required hashtags exceeds 100 characters; shorten the title or choose fewer relevant hashtags in upload.json.')
     sources = brief.get('sources', [])
     if not sources or any(not s.get('claim') or not s.get('publisher') or not re.match(r'https?://', s.get('url', '')) for s in sources):
         raise ValueError('Final brief must contain source provenance.')
@@ -183,7 +190,7 @@ def execute_upload(package, snippet, publish, yt):
             proc = (yt.videos().list(part='processingDetails', id=receipt['video_id']).execute()
                     .get('items', [{}])[0].get('processingDetails', {}))
             status_val = proc.get('processingStatus')
-            if status_val in ('succeeded', 'failed', 'terminated'):
+            if status_val != 'processing':
                 break
             time.sleep(5)
         media = MediaFileUpload(str(package / 'thumbnail.jpg'), mimetype='image/jpeg')

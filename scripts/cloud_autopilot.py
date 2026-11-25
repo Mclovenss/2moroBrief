@@ -771,12 +771,15 @@ def build_production_package(
     recent_cutouts = {
         c for p in history.get("published", [])[-6:] for c in p.get("cutouts", [])
     }
+    latest_longform_url = next(
+        (p.get("url") for p in reversed(history.get("published", [])) if p.get("format") == "longform" and p.get("url")),
+        None,
+    )
 
-    needed_captures = 8 if video_format == "longform" else 4
-    # Every body sentence on a Short (shots 1, 2, 3) and EVERY sentence on a Long-Form (shots 0..7)
-    # gets its own unique, sentence-specific cutout!
-    shot_indices = [1, 2, 3] if video_format == "short" else list(range(needed_captures))
-    needed_cutouts = len(shot_indices)
+    # Long-Form targets 10-12 distinct verified sources (~2.5-3.5 min single-mystery deep dive);
+    # Shorts target 4 tight sources (~26-34s).
+    needed_captures = 12 if video_format == "longform" else 4
+    min_captures = 8 if video_format == "longform" else 4
     max_age = None if lane in pipeline.EVERGREEN_LANES else 7
 
     print(f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} ===", flush=True)
@@ -797,10 +800,15 @@ def build_production_package(
     rss_items = [c for c in fetch_rss_items(lane, max_age_days=max_age) if c["url"] not in past_urls and "/weather/" not in c["url"] and "/sport/" not in c["url"]]
     if rss_items:
         # Use Gemini to rank the most on-topic, cohesive RSS articles for this lane
+        cohesion_rule = (
+            "For a LONG-FORM single-mystery documentary, select articles that ALL investigate ONE single mystery, mission, or frontier breakthrough (never mix 3 unrelated stories)."
+            if video_format == "longform"
+            else "Select the tightest cluster of articles covering ONE single compelling mystery or frontier breakthrough."
+        )
         try:
             ranked = gemini_text_json(
                 key,
-                f"Pick up to 12 most compelling, cohesive `{lane}` stories (UFOs/UAPs, supernatural mysteries, declassified files/conspiracies, frontier technology, or sci-fi/space science — NEVER weather/sports/celebrity fluff) from this list. Return JSON {{\"indices\": [0, ...]}}:\n"
+                f"Pick up to 14 most compelling `{lane}` articles (UFOs/UAPs, supernatural mysteries, declassified archives, frontier technology, or sci-fi/space science — NEVER weather/sports/celebrity fluff). {cohesion_rule} Return JSON {{\"indices\": [0, ...]}}:\n"
                 + json.dumps([{"i": i, "title": r["title"], "domain": r["domain"]} for i, r in enumerate(rss_items[:30])]),
                 temperature=0.1,
             )
@@ -819,10 +827,16 @@ def build_production_package(
                     if c["url"] not in past_urls and "/weather/" not in c["url"]
                 )
 
-    print(f"Probing live candidates to verify {needed_captures} distinct-domain passages at 3x Retina...", flush=True)
-    verified = probe_verified_passages(candidates[:45], needed=needed_captures, lane=lane)
-    if len(verified) < needed_captures:
-        raise RuntimeError(f"Only verified {len(verified)}/{needed_captures} distinct-domain live passages.")
+    print(f"Probing live candidates to verify up to {needed_captures} distinct-domain passages at 3x Retina...", flush=True)
+    verified = probe_verified_passages(candidates[:55], needed=needed_captures, lane=lane)
+    if len(verified) < min_captures:
+        raise RuntimeError(f"Only verified {len(verified)}/{min_captures} distinct-domain live passages.")
+    # Shorts get 1 unique cutout per body sentence (shots 1..3); Long-Form gets up to 10 unique cutouts (pipeline cap)
+    shot_indices = (
+        [1, 2, 3]
+        if video_format == "short"
+        else list(range(min(len(verified), 10)))
+    )
 
     # 2. Author brief, script, headlines, chapters, and upload metadata via Gemini Flash
     sources_table = [
@@ -838,9 +852,14 @@ def build_production_package(
     ]
 
     word_guidance = (
-        "Each sentence should be 18 to 26 words (punchy documentary narration totaling ~160 to 210 words, roughly 1.5 to 2.5 minutes with pauses and outro)."
+        "LONG-FORM SINGLE-MYSTERY DEEP DIVE (3 to 4 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 20 to 26 words each (totaling ~230 to 310 words, roughly 2.5 to 3.8 minutes with pauses and outro), structured across 3 clear documentary chapters."
         if video_format == "longform"
-        else "Sentence 1 (opening hook) must be 9 to 12 words; Sentences 2 to 4 must be 11 to 16 words each (totaling ~45 to 60 words, roughly 26 to 36 seconds with outro)."
+        else "HIGH-RETENTION SHORT (26 to 34 seconds): Beat 1 (opening hook) MUST be 7 to 10 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 15 words each; Beat 4 (closer) must be 11 to 16 words ending with an engaging comment-driving prompt (e.g., inviting viewers to weigh in on the mystery, using a period not a question mark)."
+    )
+    title_guidance = (
+        "Single-mystery curiosity-gap YouTube title (max 68 characters, NO hashtags inside title, NO 'Topic A, Topic B & Topic C' lists, NO angle brackets). NEVER use Shorts-feed throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide in titles — frame declassified records around curiosity and official archives."
+        if video_format == "longform"
+        else "Punchy curiosity-gap Short title (max 64 characters, NO hashtags inside title, NO angle brackets). NEVER use feed-throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide — frame declassified files around curiosity and official archives."
     )
     prompt = f"""You are the lead documentary scriptwriter for 2moroBrief ("Unexplained files. Frontier tech.").
 Create a cohesive, high-retention {video_format.upper()} video in the `{lane}` lane using ONLY the {len(sources_table)} live-verified sources below.
@@ -864,10 +883,11 @@ HARD RULES:
 4. `headline_shot1`: Short 2-line uppercase punchy broadsheet headline for Beat 1 (e.g. "DECLASSIFIED\\nUAP FILES", max 32 chars total).
 5. `thumbnail_lines`: Array of 2 short uppercase words/lines for the thumbnail (2–4 words total).
 6. `upload`:
-   - `title`: Compelling, accurate YouTube title (max 68 characters, NO hashtags inside title, NO angle brackets).
+   - `title`: {title_guidance}
    - `description`: Engaging 2-paragraph factual summary of the verified dossier (no fabricated claims).
+   - `pinned_comment`: 1 short, debate-sparking question for viewers in the comments (e.g. "Do you think this 1977 signal was natural or artificial?").
    - `tags`: 8–10 relevant YouTube keyword tags.
-   - `hashtags`: 2–3 focused hashtags like `["#{lane.upper()}", "#2moroBrief"]` (total title + hashtags MUST be <= 98 chars).
+   - `hashtags`: 2–3 focused hashtags like `["#{lane.upper()}", "#2moroBrief"]` (Shorts titles include hashtags <= 98 chars; Long-Form keeps hashtags in description only).
 7. `slug`: Short lowercase hyphenated slug (3–5 words, letters/numbers/hyphens only).
 8. Avoid repeating these past titles: {sorted(past_titles)[:15]}.
 
@@ -1076,16 +1096,27 @@ JSON SCHEMA:
     up = plan.get("upload") or {}
     hashtags = [h if h.startswith("#") else f"#{h}" for h in (up.get("hashtags") or [f"#{lane.upper()}", "#2moroBrief"])][:3]
     hashtags = [re.sub(r"[^#\w]", "", h) for h in hashtags if len(re.sub(r"[^#\w]", "", h)) > 1] or ["#2moroBrief"]
-    tag_reserve = sum(len(h) + 1 for h in hashtags)
     clean_title = re.sub(r"[<>]", "", str(up.get("title") or brief["title"]).strip())
-    if len(clean_title) + tag_reserve > 98:
-        clean_title = clean_title[: max(20, 98 - tag_reserve)].rstrip(" ,.-:")
+    if video_format == "longform":
+        clean_title = re.sub(r"(?:\s+#[\w]+)+\s*$", "", clean_title).strip()[:98]
+    else:
+        tag_reserve = sum(len(h) + 1 for h in hashtags)
+        if len(clean_title) + tag_reserve > 98:
+            clean_title = clean_title[: max(20, 98 - tag_reserve)].rstrip(" ,.-:")
+    desc_text = re.sub(r"[<>]", "", str(up.get("description") or brief["title"]).strip())
+    pinned_q = re.sub(r"[<>]", "", str(up.get("pinned_comment") or "").strip())
+    if pinned_q and pinned_q not in desc_text:
+        desc_text = f"{desc_text}\n\n{pinned_q}"
+    if video_format == "short" and latest_longform_url and latest_longform_url not in desc_text:
+        desc_text = f"{desc_text}\n\nWatch the full deep-dive dossier: {latest_longform_url}"
     upload_meta = {
         "title": clean_title,
-        "description": re.sub(r"[<>]", "", str(up.get("description") or brief["title"]).strip()),
+        "description": desc_text,
         "tags": [str(t).strip() for t in (up.get("tags") or [lane, "2moroBrief", "declassified", "mystery"]) if str(t).strip()][:12],
         "hashtags": hashtags,
     }
+    if pinned_q:
+        upload_meta["pinned_comment"] = pinned_q
     (run_dir / "upload.json").write_text(json.dumps(upload_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # 6. Execute Official Pipeline: verify -> run

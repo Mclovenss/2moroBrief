@@ -78,6 +78,18 @@ class UploadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'including required hashtags'):
             u.metadata(self.package)
 
+    def test_longform_title_omits_hashtags_but_keeps_description_hashtags(self):
+        brief = u.read(self.package / 'brief.json')
+        brief['format'] = 'longform'
+        u.save(self.package / 'brief.json', brief)
+        self.meta.update(title='Why NASA Shut Down Voyager Sensors #DeepSpace', hashtags=['#DeepSpace', '#2moroBrief'])
+        u.save(self.package / 'upload.json', self.meta)
+        snippet = u.metadata(self.package)
+        self.assertEqual(snippet['title'], 'Why NASA Shut Down Voyager Sensors')
+        self.assertNotIn('#', snippet['title'])
+        self.assertIn('#DeepSpace', snippet['description'])
+        self.assertIn('#2moroBrief', snippet['description'])
+
     def test_missing_metadata_and_thumbnail_block(self):
         (self.package / 'upload.json').unlink()
         with self.assertRaisesRegex(ValueError, 'upload.json'):

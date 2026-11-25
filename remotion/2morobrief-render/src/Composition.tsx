@@ -1,5 +1,5 @@
 import React from "react";
-import { Audio, AbsoluteFill, staticFile } from "remotion";
+import { Audio, AbsoluteFill, Sequence, staticFile } from "remotion";
 import { CalculateMetadataFunction, Composition } from "remotion";
 import { TransitionPresentation, TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
@@ -184,7 +184,24 @@ const MainVideo: React.FC<Brief> = (props) => {
                       duration: firstCutout?.duration,
                     }}>
                     <ShotSlide shot={shot} index={i} />
-                    {shotCutouts.map((plan) => <Cutout key={plan.src} plan={plan} />)}
+                    {i > 0 && shot.type !== "outro" && (
+                      <Sequence durationInFrames={14}>
+                        <Audio src={staticFile("sfx/paper_whoosh.wav")} volume={0.22} />
+                      </Sequence>
+                    )}
+                    {(shot.type === "stat" || shot.type === "quote") && (
+                      <Sequence from={2} durationInFrames={16}>
+                        <Audio src={staticFile("sfx/stat_chime.wav")} volume={0.18} />
+                      </Sequence>
+                    )}
+                    {shotCutouts.map((plan) => (
+                      <React.Fragment key={plan.src}>
+                        <Cutout plan={plan} />
+                        <Sequence from={Math.max(0, Math.round(plan.start * FPS))} durationInFrames={8}>
+                          <Audio src={staticFile("sfx/cutout_slap.wav")} volume={0.26} />
+                        </Sequence>
+                      </React.Fragment>
+                    ))}
                     {isLongform && shot.chapter && shot.type !== "outro" && (
                       <div style={{
                         position: "absolute", top: 20, left: 72, zIndex: 45, pointerEvents: "none",
