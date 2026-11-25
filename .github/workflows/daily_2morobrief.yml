@@ -24,19 +24,19 @@ on:
           - afternoon_short
           - evening_short
       format:
-        description: 'Optional format override (blank = use slot default)'
+        description: 'Optional format override (auto = use slot default)'
         type: choice
-        default: ''
+        default: auto
         options:
-          - ''
+          - auto
           - short
           - longform
       lane:
-        description: 'Optional lane override (blank = auto-rotate)'
+        description: 'Optional lane override (auto = auto-rotate)'
         type: choice
-        default: ''
+        default: auto
         options:
-          - ''
+          - auto
           - uap
           - supernatural
           - conspiracy
@@ -164,10 +164,10 @@ jobs:
             PRIVACY="public"
           fi
           ARGS="--slot $SLOT --privacy $PRIVACY"
-          if [ -n "${{ github.event.inputs.format }}" ]; then
+          if [ -n "${{ github.event.inputs.format }}" ] && [ "${{ github.event.inputs.format }}" != "auto" ]; then
             ARGS="$ARGS --format ${{ github.event.inputs.format }}"
           fi
-          if [ -n "${{ github.event.inputs.lane }}" ]; then
+          if [ -n "${{ github.event.inputs.lane }}" ] && [ "${{ github.event.inputs.lane }}" != "auto" ]; then
             ARGS="$ARGS --lane ${{ github.event.inputs.lane }}"
           fi
           echo "Running autopilot with: $ARGS"
