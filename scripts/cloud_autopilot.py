@@ -446,7 +446,7 @@ def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> l
                     for (const el of els) {
                         const t = (el.innerText || '').replace(/\\s+/g, ' ').trim();
                         if (t.length < 75 || t.length > 260) continue;
-                        if (/cookie|subscribe|sign up|newsletter|privacy policy|all rights reserved|javascript/i.test(t)) continue;
+                        if (/cookie|subscribe|sign up|newsletter|privacy policy|all rights reserved|javascript|research rooms will close|thanksgiving|holiday|adobe reader|contact us/i.test(t)) continue;
                         if (seen.has(t)) continue;
                         seen.add(t);
                         out.push(t);
@@ -646,6 +646,7 @@ def build_production_package(
     lane: str,
     slot: str,
     privacy: str,
+    thumbnail_override: Path | None = None,
 ) -> dict:
     history = load_history()
     past_titles = {p.get("title", "").lower() for p in history.get("published", [])}
@@ -839,27 +840,31 @@ JSON SCHEMA:
             "duration": 3.5,
         })
 
-    # 4. Generate Thumbnail (Gemini Image API first, fallback to broadcast-grade orbital Pillow composer)
+    # 4. Generate Thumbnail (explicit override -> Gemini Image API -> broadcast-grade orbital Pillow composer)
     thumb_lines = plan.get("thumbnail_lines") or [lane.upper(), "FILES"]
     thumb_dst = run_dir / "thumbnail.jpg"
     ar = "16:9" if video_format == "longform" else "9:16"
     tw, th = (1920, 1080) if video_format == "longform" else (1080, 1920)
-    ai_thumb = gemini_generate_image(
-        key,
-        f"Full-bleed dramatic dark-navy sci-fi dossier thumbnail for '{plan.get('title')}'. Glowing orbital coordinate arcs over deep space/night horizon, iconic visual subject for {lane}. Bold uppercase high-contrast title '{' / '.join(thumb_lines)}' strictly inside upper-middle safe margin (20-38% top on vertical, left margin on horizontal), no watermarks, no tiny text.",
-        aspect_ratio=ar,
-    )
-    if ai_thumb:
-        with Image.open(io.BytesIO(ai_thumb)) as im:
+    if thumbnail_override and thumbnail_override.is_file():
+        with Image.open(thumbnail_override) as im:
             im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
     else:
-        compose_fallback_thumbnail(
-            thumb_dst,
-            thumb_lines,
-            cutouts_dir / brief_cutouts[0]["file"],
-            video_format,
-            lane,
+        ai_thumb = gemini_generate_image(
+            key,
+            f"Full-bleed dramatic dark-navy sci-fi dossier thumbnail for '{plan.get('title')}'. Glowing orbital coordinate arcs over deep space/night horizon, iconic visual subject for {lane}. Bold uppercase high-contrast title '{' / '.join(thumb_lines)}' strictly inside upper-middle safe margin (20-38% top on vertical, left margin on horizontal), no watermarks, no tiny text.",
+            aspect_ratio=ar,
         )
+        if ai_thumb:
+            with Image.open(io.BytesIO(ai_thumb)) as im:
+                im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
+        else:
+            compose_fallback_thumbnail(
+                thumb_dst,
+                thumb_lines,
+                cutouts_dir / brief_cutouts[0]["file"],
+                video_format,
+                lane,
+            )
 
     # 5. Write brief.json & upload.json
     agents = ["NewsHarvester", "ScienceHarvester", "ReferenceHarvester", "TelemetryHarvester", "CivicHarvester", "PlatformHarvester", "DisclosuresHarvester"]
@@ -1000,12 +1005,13 @@ def main() -> None:
     parser.add_argument("--format", choices=["short", "longform"], default=None)
     parser.add_argument("--lane", choices=["uap", "supernatural", "conspiracy", "tech", "scifi"], default=None)
     parser.add_argument("--privacy", choices=["public", "private", "dry_run"], default="public")
+    parser.add_argument("--thumbnail", type=Path, default=None)
     args = parser.parse_args()
 
     key = load_env_key()
     fmt, lane = pick_lane_and_format(args.slot, args.format, args.lane)
     slot_name = args.slot or f"manual_{fmt}_{lane}"
-    entry = build_production_package(key, fmt, lane, slot_name, args.privacy)
+    entry = build_production_package(key, fmt, lane, slot_name, args.privacy, thumbnail_override=args.thumbnail)
     print("=== CLOUD AUTOPILOT COMPLETE ===", flush=True)
     print(json.dumps(entry, indent=2), flush=True)
 

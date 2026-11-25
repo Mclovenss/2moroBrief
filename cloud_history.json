@@ -3,13 +3,77 @@
   "published": [
     {
       "date": "2026-11-24",
-      "slot": "sample_local",
+      "slot": "morning_short",
       "format": "short",
       "lane": "uap",
-      "slug": "pentagon-uap-dossier",
+      "slug": "2026-11-24_pentagon-uap-dossier",
       "title": "Inside the Pentagon's Declassified Navy UAP Files",
-      "video_id": null,
-      "privacy": "local_draft"
+      "video_id": "02Qbjdn8W0M",
+      "url": "https://youtube.com/watch?v=02Qbjdn8W0M",
+      "privacy": "public",
+      "urls": [
+        "https://www.theguardian.com/world/2020/apr/27/pentagon-releases-three-ufo-videos-taken-by-us-navy-pilots",
+        "https://www.bbc.com/news/world-us-canada-52457805",
+        "https://www.archives.gov/research/military/air-force/ufos",
+        "https://www.nasa.gov/news-release/update-nasa-shares-uap-independent-study-report-names-director/"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "conspiracy",
+      "slug": "2026-11-24_declassified-cia-files",
+      "title": "Inside the CIA's Declassified MKUltra and Area 51 Files",
+      "video_id": "uCWh2byp2dE",
+      "url": "https://youtube.com/watch?v=uCWh2byp2dE",
+      "privacy": "public",
+      "urls": [
+        "https://www.smithsonianmag.com/smart-news/what-we-know-about-cias-midcentury-mind-control-project-180962836/",
+        "https://www.theguardian.com/us-news/2019/sep/06/from-mind-control-to-murder-how-a-deadly-fall-revealed-the-cias-darkest-secrets",
+        "https://www.bbc.com/news/world-us-canada-23731759",
+        "https://www.cia.gov/readingroom/"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "slot": "evening_short",
+      "format": "short",
+      "lane": "supernatural",
+      "slug": "2026-11-24_1977-wow-signal",
+      "title": "Did Scientists Finally Solve the 1977 Wow! Signal?",
+      "video_id": "kzODYcvoThc",
+      "url": "https://youtube.com/watch?v=kzODYcvoThc",
+      "privacy": "public",
+      "urls": [
+        "https://www.universetoday.com/articles/the-wow-signal-deciphered-it-was-hydrogen-all-along",
+        "https://earthsky.org/space/the-wow-signal-seti-hydrogen-line-maser/",
+        "https://phl.upr.edu/wow/summary",
+        "https://www.astronomy.com/science/the-wow-signal-not-surprisingly-was-a-dud/"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "slot": "midday_longform",
+      "format": "longform",
+      "lane": "scifi",
+      "slug": "2026-11-24_deep-space-frontiers-longform",
+      "title": "Deep Space Frontiers: Voyager 1, Oumuamua & Dragonfly",
+      "video_id": "Uh1NYyqblEQ",
+      "url": "https://youtube.com/watch?v=Uh1NYyqblEQ",
+      "privacy": "public",
+      "urls": [
+        "https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/",
+        "https://svs.gsfc.nasa.gov/15120",
+        "https://science.nasa.gov/blogs/voyager/2026/04/17/nasa-shuts-off-instrument-on-voyager-1-to-keep-spacecraft-operating/",
+        "https://www.smithsonianmag.com/blogs/air-space-museum/2026/11/18/nasas-voyager-1-has-reached-1-lightday-from-earth-it-is-the-first-humanmade-object-in-space-to-reach-that-distance/",
+        "https://science.nasa.gov/solar-system/comets/oumuamua/",
+        "https://www.cbsnews.com/boston/news/alien-technology-extraterrestrial-book-oumamua/",
+        "https://www.planetary.org/space-missions/dragonfly",
+        "https://science.nasa.gov/missions/dragonfly/nasas-titan-bound-dragonfly-rotorcraft-gets-its-eyes/",
+        "https://dragonfly.jhuapl.edu/What-Is-Dragonfly/Spacecraft-and-Science-Payload.php",
+        "https://www.sciencedaily.com/releases/2026/11/261120075556.htm"
+      ]
     }
   ]
 }

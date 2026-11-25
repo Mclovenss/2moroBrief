@@ -177,6 +177,15 @@ def execute_upload(package, snippet, publish, yt):
         receipt.update(video_id=response['id'], url='https://youtube.com/watch?v=' + response['id'], status='video_uploaded')
         save(receipt_path, receipt)
     if not receipt.get('thumbnail_set'):
+        import time
+        deadline = time.time() + 180
+        while time.time() < deadline:
+            proc = (yt.videos().list(part='processingDetails', id=receipt['video_id']).execute()
+                    .get('items', [{}])[0].get('processingDetails', {}))
+            status_val = proc.get('processingStatus')
+            if status_val in ('succeeded', 'failed', 'terminated'):
+                break
+            time.sleep(5)
         media = MediaFileUpload(str(package / 'thumbnail.jpg'), mimetype='image/jpeg')
         with closing(media.stream()):
             yt.thumbnails().set(videoId=receipt['video_id'], media_body=media).execute()
