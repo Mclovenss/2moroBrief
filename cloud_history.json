@@ -96,6 +96,103 @@
         "tic_tac_uap.png",
         "f18_radar_hud.png"
       ]
+    },
+    {
+      "date": "2026-11-25",
+      "slot": "morning_short",
+      "format": "short",
+      "lane": "supernatural",
+      "slug": "2026-11-25_1908-tunguska-blast",
+      "title": "The 1908 Tunguska Blast That Flattened Siberia",
+      "video_id": "8uzSB4XV8Qs",
+      "url": "https://youtube.com/watch?v=8uzSB4XV8Qs",
+      "privacy": "public",
+      "urls": [
+        "https://earthsky.org/space/what-is-the-tunguska-explosion/",
+        "https://science.nasa.gov/earth/earth-observatory/a-cosmic-explosion-over-siberia-154488/",
+        "https://www.space.com/tunguska-meteor-impact-explained.html",
+        "https://www.nasa.gov/history/115-years-ago-the-tunguska-asteroid-impact-event/"
+      ],
+      "cutouts": [
+        "tunguska_meteor.png",
+        "tunguska_trees.png",
+        "radio_telescope_dish.png"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "uap",
+      "slug": "2026-11-25_metallic-orb-uap-files",
+      "title": "Why Pentagon Sensors Keep Tracking Metallic Orbs Worldwide",
+      "video_id": "K-GscMSOO8U",
+      "url": "https://youtube.com/watch?v=K-GscMSOO8U",
+      "privacy": "public",
+      "urls": [
+        "https://globalnews.ca/news/9640141/pentagon-ufo-video-flying-orb/",
+        "https://www.cbsnews.com/news/ufo-files-pentagon-3rd-release-documents-videos/",
+        "https://www.space.com/pentagon-ufo-office-aaro-historical-report-no-emprical-evidence-alien-technology",
+        "https://science.nasa.gov/uap/"
+      ],
+      "cutouts": [
+        "gimbal_sphere_uap.png",
+        "radar_scope_screen.png",
+        "stealth_recon_jet.png"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "slot": "evening_short",
+      "format": "short",
+      "lane": "tech",
+      "slug": "2026-11-25_ibm-quantum-breakthrough",
+      "title": "IBM's 15-Minute Quantum Leap Just Changed Computing",
+      "video_id": "o_boAyGA918",
+      "url": "https://youtube.com/watch?v=o_boAyGA918",
+      "privacy": "public",
+      "urls": [
+        "https://dataconomy.com/2026/11/25/ibm-and-university-of-chicago-claim-verified-quantum/",
+        "https://www.sciencedaily.com/releases/2026/11/261123231244.htm",
+        "https://futurumgroup.com/insights/ibm-brings-nvidia-gpus-into-quantum-error-correction-at-fermilab/",
+        "https://newsroom.ibm.com/2026-11-11-ibm-quantum-nighthawk-demonstrates-new-levels-of-speed-and-quality,-with-plans-to-scale-beyond-1,000-qubits-in-2027"
+      ],
+      "cutouts": [
+        "linux_shield.png",
+        "server_blade.png",
+        "quantum_chandelier.png"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "slot": "midday_longform",
+      "format": "longform",
+      "lane": "conspiracy",
+      "slug": "2026-11-25_declassified-area51-archives-longform",
+      "title": "Inside the Declassified Area 51 Archives: What Was Really Hidden",
+      "video_id": "XqyMX0vM0zc",
+      "url": "https://youtube.com/watch?v=XqyMX0vM0zc",
+      "privacy": "public",
+      "urls": [
+        "https://www.bbc.com/news/world-us-canada-23731759",
+        "https://nsarchive2.gwu.edu/NSAEBB/NSAEBB74/",
+        "https://www.nasa.gov/centers-and-facilities/armstrong/er-2-aircraft/",
+        "https://www.19fortyfive.com/2026/11/mind-shattering-mach-3-2-at-90000-feet-the-cias-a-12-oxcart-had-sr-71-blackbird-dna-and-speed-to-match/",
+        "https://www.smithsonianmag.com/air-space-magazine/operation-black-shield-180964751/",
+        "https://www.cbsnews.com/news/area-51s-existence-acknowledged-by-cia-in-declassified-documents/",
+        "https://www.space.com/23476-area-51-declassified-cold-war-documents.html",
+        "https://www.cia.gov/readingroom/"
+      ],
+      "cutouts": [
+        "groom_lake_map.png",
+        "redacted_memo_page.png",
+        "u2_spy_plane.png",
+        "blackbird_sr71.png",
+        "microfilm_camera.png",
+        "radar_dome_base.png",
+        "reel_tape_recorder.png",
+        "vault_safe_door.png"
+      ]
     }
   ]
 }

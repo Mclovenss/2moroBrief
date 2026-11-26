@@ -2,183 +2,720 @@
   {
     "file": "f18_radar_hud.png",
     "subject": "Navy FLIR Targeting Pod",
-    "lanes": ["uap", "conspiracy", "tech"],
-    "keywords": ["flir", "infrared", "camera", "sensor", "pod", "navy", "tracking", "targeting", "video", "footage"],
+    "lanes": [
+      "uap",
+      "conspiracy",
+      "tech"
+    ],
+    "keywords": [
+      "flir",
+      "infrared",
+      "camera",
+      "sensor",
+      "pod",
+      "navy",
+      "tracking",
+      "targeting",
+      "video",
+      "footage"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "tic_tac_uap.png",
     "subject": "Unidentified Tic-Tac Craft",
-    "lanes": ["uap", "scifi"],
-    "keywords": ["tic", "tac", "ufo", "uap", "craft", "aerial", "object", "unidentified", "phenomena", "nimitz", "sighting"],
+    "lanes": [
+      "uap",
+      "scifi"
+    ],
+    "keywords": [
+      "tic",
+      "tac",
+      "ufo",
+      "uap",
+      "craft",
+      "aerial",
+      "object",
+      "unidentified",
+      "phenomena",
+      "nimitz",
+      "sighting"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "radar_scope_screen.png",
     "subject": "Air-Defense Radar Scope",
-    "lanes": ["uap", "conspiracy", "tech"],
-    "keywords": ["radar", "airspace", "blip", "sweep", "contact", "track", "pentagon", "defense", "detector", "military", "altitude", "speed"],
+    "lanes": [
+      "uap",
+      "conspiracy",
+      "tech"
+    ],
+    "keywords": [
+      "radar",
+      "airspace",
+      "blip",
+      "sweep",
+      "contact",
+      "track",
+      "pentagon",
+      "defense",
+      "detector",
+      "military",
+      "altitude",
+      "speed"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "gimbal_sphere_uap.png",
     "subject": "Metallic Orb UAP",
-    "lanes": ["uap", "supernatural", "scifi"],
-    "keywords": ["orb", "sphere", "metallic", "gimbal", "hovering", "glowing", "anomaly", "sky", "flying", "ufo", "uap", "alien"],
+    "lanes": [
+      "uap",
+      "supernatural",
+      "scifi"
+    ],
+    "keywords": [
+      "orb",
+      "sphere",
+      "metallic",
+      "gimbal",
+      "hovering",
+      "glowing",
+      "anomaly",
+      "sky",
+      "flying",
+      "ufo",
+      "uap",
+      "alien"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "stealth_recon_jet.png",
     "subject": "Supersonic Recon Jet",
-    "lanes": ["uap", "conspiracy", "tech"],
-    "keywords": ["jet", "aircraft", "pilot", "fighter", "stealth", "reconnaissance", "airforce", "area", "groom", "flight", "supersonic", "u2"],
+    "lanes": [
+      "uap",
+      "conspiracy",
+      "tech"
+    ],
+    "keywords": [
+      "jet",
+      "aircraft",
+      "pilot",
+      "fighter",
+      "stealth",
+      "reconnaissance",
+      "airforce",
+      "area",
+      "groom",
+      "flight",
+      "supersonic",
+      "u2"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "radio_telescope_dish.png",
     "subject": "SETI Radio Telescope Dish",
-    "lanes": ["supernatural", "uap", "scifi"],
-    "keywords": ["radio", "telescope", "dish", "seti", "signal", "frequency", "hydrogen", "narrowband", "observatory", "arecibo", "ear", "beam", "listening"],
+    "lanes": [
+      "supernatural",
+      "uap",
+      "scifi"
+    ],
+    "keywords": [
+      "radio",
+      "telescope",
+      "dish",
+      "seti",
+      "signal",
+      "frequency",
+      "hydrogen",
+      "narrowband",
+      "observatory",
+      "arecibo",
+      "ear",
+      "beam",
+      "listening"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "tunguska_meteor.png",
     "subject": "Atmospheric Bolide Meteor",
-    "lanes": ["supernatural", "scifi", "uap"],
-    "keywords": ["meteor", "comet", "asteroid", "explosion", "blast", "tunguska", "siberia", "impact", "fireball", "shockwave", "sky", "flare", "burst"],
+    "lanes": [
+      "supernatural",
+      "scifi",
+      "uap"
+    ],
+    "keywords": [
+      "meteor",
+      "comet",
+      "asteroid",
+      "explosion",
+      "blast",
+      "tunguska",
+      "siberia",
+      "impact",
+      "fireball",
+      "shockwave",
+      "sky",
+      "flare",
+      "burst"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "ancient_monolith_stone.png",
     "subject": "Ancient Carved Monolith",
-    "lanes": ["supernatural", "conspiracy"],
-    "keywords": ["ancient", "mystery", "monolith", "stone", "archaeology", "unexplained", "ruins", "ritual", "legend", "artifact", "centuries", "history"],
+    "lanes": [
+      "supernatural",
+      "conspiracy"
+    ],
+    "keywords": [
+      "ancient",
+      "mystery",
+      "monolith",
+      "stone",
+      "archaeology",
+      "unexplained",
+      "ruins",
+      "ritual",
+      "legend",
+      "artifact",
+      "centuries",
+      "history"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "classified_dossier.png",
     "subject": "Declassified Archive Folder",
-    "lanes": ["conspiracy", "uap", "supernatural"],
-    "keywords": ["dossier", "folder", "archive", "declassified", "project", "blue", "book", "investigation", "report", "case", "files"],
+    "lanes": [
+      "conspiracy",
+      "uap",
+      "supernatural"
+    ],
+    "keywords": [
+      "dossier",
+      "folder",
+      "archive",
+      "declassified",
+      "project",
+      "blue",
+      "book",
+      "investigation",
+      "report",
+      "case",
+      "files"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "redacted_memo_page.png",
     "subject": "Redacted FOIA Memorandum",
-    "lanes": ["conspiracy", "uap"],
-    "keywords": ["redacted", "memo", "foia", "cia", "fbi", "classified", "document", "censored", "pages", "secret", "government", "release", "reading"],
+    "lanes": [
+      "conspiracy",
+      "uap"
+    ],
+    "keywords": [
+      "redacted",
+      "memo",
+      "foia",
+      "cia",
+      "fbi",
+      "classified",
+      "document",
+      "censored",
+      "pages",
+      "secret",
+      "government",
+      "release",
+      "reading"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "reel_tape_recorder.png",
     "subject": "Espionage Reel Recorder",
-    "lanes": ["conspiracy", "supernatural"],
-    "keywords": ["tape", "audio", "recording", "wiretap", "surveillance", "interrogation", "experiment", "mkultra", "testimony", "hearing", "witness", "voice"],
+    "lanes": [
+      "conspiracy",
+      "supernatural"
+    ],
+    "keywords": [
+      "tape",
+      "audio",
+      "recording",
+      "wiretap",
+      "surveillance",
+      "interrogation",
+      "experiment",
+      "mkultra",
+      "testimony",
+      "hearing",
+      "witness",
+      "voice"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "microfilm_camera.png",
     "subject": "Cold War Spy Camera",
-    "lanes": ["conspiracy", "uap"],
-    "keywords": ["spy", "espionage", "microfilm", "covert", "clandestine", "agency", "intelligence", "agent", "cold", "war", "photo", "evidence"],
+    "lanes": [
+      "conspiracy",
+      "uap"
+    ],
+    "keywords": [
+      "spy",
+      "espionage",
+      "microfilm",
+      "covert",
+      "clandestine",
+      "agency",
+      "intelligence",
+      "agent",
+      "cold",
+      "war",
+      "photo",
+      "evidence"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "vault_safe_door.png",
     "subject": "Sealed Archive Vault Door",
-    "lanes": ["conspiracy", "tech", "supernatural"],
-    "keywords": ["vault", "sealed", "locked", "hidden", "underground", "bunker", "classified", "storage", "decades", "kept", "secret", "records"],
+    "lanes": [
+      "conspiracy",
+      "tech",
+      "supernatural"
+    ],
+    "keywords": [
+      "vault",
+      "sealed",
+      "locked",
+      "hidden",
+      "underground",
+      "bunker",
+      "classified",
+      "storage",
+      "decades",
+      "kept",
+      "secret",
+      "records"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "voyager_probe.png",
     "subject": "Voyager Interstellar Probe",
-    "lanes": ["scifi", "uap"],
-    "keywords": ["voyager", "probe", "spacecraft", "interstellar", "antenna", "nasa", "transmission", "distance", "light", "heliosphere", "orbit"],
+    "lanes": [
+      "scifi",
+      "uap"
+    ],
+    "keywords": [
+      "voyager",
+      "probe",
+      "spacecraft",
+      "interstellar",
+      "antenna",
+      "nasa",
+      "transmission",
+      "distance",
+      "light",
+      "heliosphere",
+      "orbit"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "rtg_battery.png",
     "subject": "Plutonium RTG Power Core",
-    "lanes": ["scifi", "tech"],
-    "keywords": ["plutonium", "nuclear", "battery", "rtg", "power", "radioisotope", "generator", "reactor", "decay", "energy", "propulsion"],
+    "lanes": [
+      "scifi",
+      "tech"
+    ],
+    "keywords": [
+      "plutonium",
+      "nuclear",
+      "battery",
+      "rtg",
+      "power",
+      "radioisotope",
+      "generator",
+      "reactor",
+      "decay",
+      "energy",
+      "propulsion"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "golden_record.png",
     "subject": "Interstellar Golden Record",
-    "lanes": ["scifi", "supernatural", "uap"],
-    "keywords": ["record", "message", "civilization", "humanity", "golden", "disc", "extraterrestrial", "voyage", "earth", "sounds", "cosmos"],
+    "lanes": [
+      "scifi",
+      "supernatural",
+      "uap"
+    ],
+    "keywords": [
+      "record",
+      "message",
+      "civilization",
+      "humanity",
+      "golden",
+      "disc",
+      "extraterrestrial",
+      "voyage",
+      "earth",
+      "sounds",
+      "cosmos"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "dragonfly_rotorcraft.png",
     "subject": "Dragonfly Titan Rotorcraft",
-    "lanes": ["scifi", "tech"],
-    "keywords": ["dragonfly", "rotorcraft", "drone", "titan", "saturn", "moon", "lander", "helicopter", "mars", "planetary", "explorer", "flight"],
+    "lanes": [
+      "scifi",
+      "tech"
+    ],
+    "keywords": [
+      "dragonfly",
+      "rotorcraft",
+      "drone",
+      "titan",
+      "saturn",
+      "moon",
+      "lander",
+      "helicopter",
+      "mars",
+      "planetary",
+      "explorer",
+      "flight"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "oumuamua_asteroid.png",
     "subject": "Interstellar Object Oumuamua",
-    "lanes": ["scifi", "uap", "supernatural"],
-    "keywords": ["oumuamua", "interstellar", "comet", "asteroid", "rock", "visitor", "solar", "system", "cigar", "star", "orbit", "debris"],
+    "lanes": [
+      "scifi",
+      "uap",
+      "supernatural"
+    ],
+    "keywords": [
+      "oumuamua",
+      "interstellar",
+      "comet",
+      "asteroid",
+      "rock",
+      "visitor",
+      "solar",
+      "system",
+      "cigar",
+      "star",
+      "orbit",
+      "debris"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "jwst_hex_mirror.png",
     "subject": "Hexagonal Space Mirror",
-    "lanes": ["scifi", "tech", "supernatural"],
-    "keywords": ["webb", "jwst", "mirror", "telescope", "galaxy", "exoplanet", "infrared", "star", "universe", "deep", "astronomy", "cosmic", "outburst"],
+    "lanes": [
+      "scifi",
+      "tech",
+      "supernatural"
+    ],
+    "keywords": [
+      "webb",
+      "jwst",
+      "mirror",
+      "telescope",
+      "galaxy",
+      "exoplanet",
+      "infrared",
+      "star",
+      "universe",
+      "deep",
+      "astronomy",
+      "cosmic",
+      "outburst"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "cryo_fusion_tokamak.png",
     "subject": "Magnetic Fusion Tokamak",
-    "lanes": ["tech", "scifi"],
-    "keywords": ["fusion", "plasma", "tokamak", "magnet", "reactor", "energy", "physics", "superconducting", "clean", "power", "ignition", "beam"],
+    "lanes": [
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "fusion",
+      "plasma",
+      "tokamak",
+      "magnet",
+      "reactor",
+      "energy",
+      "physics",
+      "superconducting",
+      "clean",
+      "power",
+      "ignition",
+      "beam"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "quantum_chandelier.png",
     "subject": "Quantum Computer Core",
-    "lanes": ["tech", "scifi"],
-    "keywords": ["quantum", "qubit", "cryogenic", "computing", "processor", "algorithm", "chip", "breakthrough", "lab", "physics", "supercomputer"],
+    "lanes": [
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "quantum",
+      "qubit",
+      "cryogenic",
+      "computing",
+      "processor",
+      "algorithm",
+      "chip",
+      "breakthrough",
+      "lab",
+      "physics",
+      "supercomputer"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "neural_bci_implant.png",
     "subject": "Neural Interface Implant",
-    "lanes": ["tech", "scifi", "conspiracy"],
-    "keywords": ["neural", "brain", "implant", "bci", "mind", "cognition", "interface", "medical", "biotech", "neuron", "chip", "sensor"],
+    "lanes": [
+      "tech",
+      "scifi",
+      "conspiracy"
+    ],
+    "keywords": [
+      "neural",
+      "brain",
+      "implant",
+      "bci",
+      "mind",
+      "cognition",
+      "interface",
+      "medical",
+      "biotech",
+      "neuron",
+      "chip",
+      "sensor"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "humanoid_robot_hand.png",
     "subject": "Articulated Robot Hand",
-    "lanes": ["tech", "scifi"],
-    "keywords": ["robot", "humanoid", "robotics", "autonomous", "machine", "actuator", "factory", "artificial", "embodied", "automation", "hand", "android"],
+    "lanes": [
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "robot",
+      "humanoid",
+      "robotics",
+      "autonomous",
+      "machine",
+      "actuator",
+      "factory",
+      "artificial",
+      "embodied",
+      "automation",
+      "hand",
+      "android"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "linux_shield.png",
     "subject": "Cyber Defense Shield",
-    "lanes": ["tech", "conspiracy"],
-    "keywords": ["cyber", "security", "shield", "defense", "hack", "breach", "firewall", "malware", "kernel", "protection", "vulnerability", "network"],
+    "lanes": [
+      "tech",
+      "conspiracy"
+    ],
+    "keywords": [
+      "cyber",
+      "security",
+      "shield",
+      "defense",
+      "hack",
+      "breach",
+      "firewall",
+      "malware",
+      "kernel",
+      "protection",
+      "vulnerability",
+      "network"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "signing_key.png",
     "subject": "Cryptographic Cipher Key",
-    "lanes": ["tech", "conspiracy"],
-    "keywords": ["encryption", "cipher", "key", "signature", "password", "cryptography", "code", "access", "token", "software", "unlock"],
+    "lanes": [
+      "tech",
+      "conspiracy"
+    ],
+    "keywords": [
+      "encryption",
+      "cipher",
+      "key",
+      "signature",
+      "password",
+      "cryptography",
+      "code",
+      "access",
+      "token",
+      "software",
+      "unlock"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
   },
   {
     "file": "server_blade.png",
     "subject": "AI Data Center Server",
-    "lanes": ["tech", "scifi"],
-    "keywords": ["server", "datacenter", "gpu", "model", "ai", "cluster", "cloud", "compute", "training", "simulation", "database"],
+    "lanes": [
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "server",
+      "datacenter",
+      "gpu",
+      "model",
+      "ai",
+      "cluster",
+      "cloud",
+      "compute",
+      "training",
+      "simulation",
+      "database"
+    ],
     "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-24)"
+  },
+  {
+    "file": "u2_spy_plane.png",
+    "subject": "High-Altitude U-2 Spy Plane",
+    "lanes": [
+      "conspiracy",
+      "uap",
+      "tech"
+    ],
+    "keywords": [
+      "u2",
+      "spy",
+      "plane",
+      "altitude",
+      "reconnaissance",
+      "cia",
+      "flight",
+      "pilot",
+      "aircraft",
+      "silver",
+      "wings"
+    ],
+    "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-25)"
+  },
+  {
+    "file": "blackbird_sr71.png",
+    "subject": "Oxcart Mach-3 Recon Jet",
+    "lanes": [
+      "conspiracy",
+      "uap",
+      "tech",
+      "scifi"
+    ],
+    "keywords": [
+      "oxcart",
+      "a12",
+      "sr71",
+      "blackbird",
+      "mach",
+      "titanium",
+      "supersonic",
+      "lockheed",
+      "skunk",
+      "speed",
+      "stealth"
+    ],
+    "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-25)"
+  },
+  {
+    "file": "groom_lake_map.png",
+    "subject": "Groom Lake Survey Map",
+    "lanes": [
+      "conspiracy",
+      "uap"
+    ],
+    "keywords": [
+      "map",
+      "groom",
+      "lake",
+      "nevada",
+      "desert",
+      "salt",
+      "site",
+      "proving",
+      "ground",
+      "coordinates",
+      "boundary",
+      "area"
+    ],
+    "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-25)"
+  },
+  {
+    "file": "radar_dome_base.png",
+    "subject": "Desert Radome Tracking Base",
+    "lanes": [
+      "conspiracy",
+      "uap",
+      "tech"
+    ],
+    "keywords": [
+      "base",
+      "facility",
+      "radome",
+      "tracking",
+      "tower",
+      "test",
+      "range",
+      "security",
+      "military",
+      "station",
+      "classified"
+    ],
+    "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-25)"
+  },
+  {
+    "file": "tunguska_trees.png",
+    "subject": "Flattened Siberian Forest",
+    "lanes": [
+      "supernatural",
+      "scifi"
+    ],
+    "keywords": [
+      "trees",
+      "forest",
+      "flattened",
+      "siberia",
+      "taiga",
+      "shockwave",
+      "blast",
+      "epicenter",
+      "crater",
+      "tunguska",
+      "miles"
+    ],
+    "provenance": "Verified conceptual editorial PNG cutout from 2moroBrief asset library (original generator: Antigravity image-generator, 2026-11-25)"
   }
 ]
