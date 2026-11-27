@@ -193,6 +193,28 @@
         "reel_tape_recorder.png",
         "vault_safe_door.png"
       ]
+    },
+    {
+      "date": "2026-11-27",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "scifi",
+      "slug": "2026-11-27_nasa-unveils-next-gen-saturn-mission",
+      "title": "NASA Unveils Next Gen Saturn Mission",
+      "video_id": "eNpV6Sn8XcQ",
+      "url": "https://youtube.com/watch?v=eNpV6Sn8XcQ",
+      "privacy": "public",
+      "urls": [
+        "https://science.nasa.gov/mission/dragonfly/",
+        "https://www.sciencedaily.com/releases/2026/11/261122060346.htm",
+        "https://www.space.com/entertainment/space-toys-lego/love-star-wars-andy-weir-or-ryan-gosling-these-lego-star-wars-and-project-hail-mary-sets-are-my-favorites",
+        "https://www.nasa.gov/image-article/artemis-iii-astronaut-andre-douglas-visits-vab/"
+      ],
+      "cutouts": [
+        "jwst_hex_mirror.png",
+        "oumuamua_asteroid.png",
+        "dragonfly_rotorcraft.png"
+      ]
     }
   ]
 }
