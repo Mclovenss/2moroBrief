@@ -917,8 +917,9 @@ def build_production_package(
                 )
 
     max_per_dom = 3 if video_format == "longform" else 1
-    max_per_url = 2 if video_format == "longform" else 1
-    print(f"Probing live candidates to verify up to {needed_captures} live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
+    # pipeline.py check_capture_urls strictly requires 1 capture per unique URL
+    max_per_url = 1
+    print(f"Probing live candidates to verify up to {needed_captures} unique-URL live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
     verified = probe_verified_passages(
         candidates[:65],
         needed=needed_captures,
@@ -927,13 +928,13 @@ def build_production_package(
         max_per_url=max_per_url,
     )
     if len(verified) < min_captures:
-        # Second pass: allow deeper multi-passage extraction from verified candidate pages if strict cap fell short
+        # Second pass: allow up to 5 distinct URLs per domain (still strictly 1 capture per URL)
         verified = probe_verified_passages(
-            candidates[:65],
+            candidates[:90],
             needed=needed_captures,
             lane=lane,
-            max_per_domain=4,
-            max_per_url=3,
+            max_per_domain=5,
+            max_per_url=1,
         )
     if len(verified) < min_captures:
         raise RuntimeError(f"Only verified {len(verified)}/{min_captures} live passages.")
