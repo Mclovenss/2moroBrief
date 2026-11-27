@@ -215,6 +215,28 @@
         "oumuamua_asteroid.png",
         "dragonfly_rotorcraft.png"
       ]
+    },
+    {
+      "date": "2026-11-27",
+      "slot": "morning_short",
+      "format": "short",
+      "lane": "supernatural",
+      "slug": "2026-11-27_mysterious-red-space-object",
+      "title": "Deep Space Anomalies & Earth's Wildest Storm Forces",
+      "video_id": "M1GRWk8Mx4o",
+      "url": "https://youtube.com/watch?v=M1GRWk8Mx4o",
+      "privacy": "public",
+      "urls": [
+        "https://www.livescience.com/space/astronomy/james-webb-telescope-discovers-earliest-little-red-dot-candidate-yet-just-450-million-years-after-the-big-bang",
+        "https://www.smithsonianmag.com/innovation/looking-for-a-gift-for-a-curious-kid-these-ten-stem-toys-make-engineering-fun-180989948/",
+        "https://www.theguardian.com/science/2026/nov/28/what-happens-when-someone-is-hit-by-lightning",
+        "https://www.bbc.co.uk/news/articles/cre3dj5n7dpwo?at_medium=RSS&at_campaign=rss"
+      ],
+      "cutouts": [
+        "classified_dossier.png",
+        "ancient_monolith_stone.png",
+        "cryo_fusion_tokamak.png"
+      ]
     }
   ]
 }
