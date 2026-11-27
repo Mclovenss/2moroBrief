@@ -31,6 +31,14 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $RepoRoot
 
+$gcloudBin = Join-Path $env:LOCALAPPDATA "Google\Cloud SDK\google-cloud-sdk\bin"
+if ((Test-Path (Join-Path $gcloudBin "gcloud.cmd")) -and ($env:Path -notlike "*$gcloudBin*")) {
+    $env:Path = "$gcloudBin;$env:Path"
+}
+if (-not $env:CLOUDSDK_PYTHON -and (Test-Path (Join-Path $RepoRoot ".venv\Scripts\python.exe"))) {
+    $env:CLOUDSDK_PYTHON = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+}
+
 function Require-Command([string]$Name) {
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
         throw "Required command '$Name' was not found on PATH. Install Google Cloud CLI first."
