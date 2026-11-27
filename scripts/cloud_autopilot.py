@@ -243,6 +243,21 @@ def save_history(data: dict) -> None:
     tmp.replace(p)
 
 
+def slot_already_published_today(history: dict, slot_name: str, today_str: str | None = None) -> dict | None:
+    """Return existing published entry if this daily slot already uploaded today."""
+    target_date = today_str or date.today().isoformat()
+    for entry in (history or {}).get("published", []):
+        if (
+            isinstance(entry, dict)
+            and entry.get("date") == target_date
+            and entry.get("slot") == slot_name
+            and entry.get("privacy") != "dry_run"
+            and entry.get("video_id")
+        ):
+            return entry
+    return None
+
+
 def pick_lane_and_format(slot: str | None, fmt: str | None, lane: str | None) -> tuple[str, str]:
     day_num = date.today().toordinal()
     if slot and slot in SLOT_SCHEDULE:
@@ -1194,11 +1209,24 @@ def main() -> None:
     parser.add_argument("--lane", choices=["uap", "supernatural", "conspiracy", "tech", "scifi"], default=None)
     parser.add_argument("--privacy", choices=["public", "private", "dry_run"], default="public")
     parser.add_argument("--thumbnail", type=Path, default=None)
+    parser.add_argument(
+        "--skip-if-published",
+        action="store_true",
+        help="Exit cleanly without duplicating if this slot was already published today.",
+    )
     args = parser.parse_args()
 
     key = load_env_key()
     fmt, lane = pick_lane_and_format(args.slot, args.format, args.lane)
     slot_name = args.slot or f"manual_{fmt}_{lane}"
+    if args.skip_if_published and args.privacy != "dry_run":
+        existing = slot_already_published_today(load_history(), slot_name)
+        if existing:
+            print(
+                f"=== SLOT ALREADY PUBLISHED TODAY ({slot_name}): {existing.get('url') or existing.get('video_id')} ===",
+                flush=True,
+            )
+            return
     entry = build_production_package(key, fmt, lane, slot_name, args.privacy, thumbnail_override=args.thumbnail)
     print("=== CLOUD AUTOPILOT COMPLETE ===", flush=True)
     print(json.dumps(entry, indent=2), flush=True)

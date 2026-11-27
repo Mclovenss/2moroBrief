@@ -1,0 +1,138 @@
+<#
+.SYNOPSIS
+    Runs one scheduled 2moroBrief slot locally on Windows with a process lock,
+    timestamped logs, duplicate-slot guard, and automatic git history sync.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("morning_short", "midday_longform", "afternoon_short", "evening_short")]
+    [string]$Slot,
+
+    [ValidateSet("public", "private", "dry_run")]
+    [string]$Privacy = "public",
+
+    [switch]$PreflightOnly
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+Set-Location $RepoRoot
+
+$LogDir = Join-Path $RepoRoot "logs"
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$DateStamp = Get-Date -Format "yyyy-MM-dd"
+$LogFile = Join-Path $LogDir "autopilot_${DateStamp}_${Slot}.log"
+$LatestLog = Join-Path $LogDir "latest.log"
+
+function Write-Log([string]$Message) {
+    $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $line = "[$ts] $Message"
+    Add-Content -Path $LogFile -Value $line -Encoding UTF8
+    Set-Content -Path $LatestLog -Value (Get-Content -Path $LogFile -Tail 200) -Encoding UTF8
+    Write-Host $line
+}
+
+function Invoke-LoggedCommand([string]$Exe, [string[]]$CmdArgs) {
+    # PowerShell 5.1 turns native stderr lines (e.g. Python FutureWarning) into terminating
+    # errors when ErrorActionPreference=Stop + 2>&1; capture cleanly and enforce $LASTEXITCODE.
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Exe @CmdArgs 2>&1 | ForEach-Object { Write-Log "$_" }
+        return $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
+    }
+}
+
+# Named system mutex ensures catch-up slots after PC wake run sequentially, never overlapping
+$mutexCreated = $false
+$mutex = New-Object System.Threading.Mutex($false, "Global\2moroBriefLocalAutopilot", [ref]$mutexCreated)
+$acquired = $false
+
+try {
+    Write-Log "=== Starting 2moroBrief Local Autopilot | slot=$Slot | privacy=$Privacy ==="
+    # Wait up to 40 minutes if another catch-up slot is finishing
+    try {
+        $acquired = $mutex.WaitOne([TimeSpan]::FromMinutes(40))
+    }
+    catch [System.Threading.AbandonedMutexException] {
+        $acquired = $true
+    }
+    if (-not $acquired) {
+        Write-Log "Timed out waiting for another autopilot slot to finish; exiting."
+        exit 1
+    }
+
+    $PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+    if (-not (Test-Path $PythonExe)) {
+        throw "Python venv not found at $PythonExe"
+    }
+
+    # Ensure Node, Git, and FFmpeg are available in non-interactive scheduled sessions
+    $extraPaths = @(
+        "C:\Program Files\nodejs",
+        "C:\Program Files\Git\cmd",
+        "C:\Users\comin\Documents\The Painted Stoic\tools\ffmpeg\bin"
+    )
+    foreach ($p in $extraPaths) {
+        if ((Test-Path $p) -and ($env:Path -notlike "*$p*")) {
+            $env:Path = "$p;$env:Path"
+        }
+    }
+
+    $env:PYTHONWARNINGS = "ignore::FutureWarning"
+
+    Write-Log "Running pipeline doctor..."
+    $rc = Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "pipeline.py"), "doctor")
+    if ($rc -ne 0) { throw "pipeline.py doctor failed with exit code $rc" }
+
+    Write-Log "Verifying YouTube OAuth token..."
+    $rc = Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "pipeline.py"), "youtube-auth")
+    if ($rc -ne 0) { throw "pipeline.py youtube-auth failed with exit code $rc" }
+
+    if ($PreflightOnly) {
+        Write-Log "Preflight checks passed (PreflightOnly)."
+        exit 0
+    }
+
+    Write-Log "Running scripts/cloud_autopilot.py --slot $Slot --privacy $Privacy --skip-if-published"
+    $rc = Invoke-LoggedCommand $PythonExe @(
+        (Join-Path $RepoRoot "scripts\cloud_autopilot.py"),
+        "--slot", $Slot,
+        "--privacy", $Privacy,
+        "--skip-if-published"
+    )
+    if ($rc -ne 0) { throw "cloud_autopilot.py failed with exit code $rc" }
+
+    # Keep private GitHub backup in sync with updated cloud_history.json
+    if ($Privacy -ne "dry_run" -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $prevPref = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        & git diff --quiet cloud_history.json
+        $diffRc = $LASTEXITCODE
+        $ErrorActionPreference = $prevPref
+        if ($diffRc -ne 0) {
+            Write-Log "Syncing updated cloud_history.json to origin/main..."
+            Invoke-LoggedCommand "git" @("add", "cloud_history.json") | Out-Null
+            Invoke-LoggedCommand "git" @("commit", "-m", "chore(local-autopilot): record $DateStamp $Slot in cloud_history.json") | Out-Null
+            Invoke-LoggedCommand "git" @("push", "origin", "main") | Out-Null
+        }
+    }
+
+    Write-Log "=== Completed 2moroBrief Local Autopilot | slot=$Slot ==="
+}
+catch {
+    Write-Log "ERROR: $($_.Exception.Message)"
+    exit 1
+}
+finally {
+    if ($acquired) {
+        try { $mutex.ReleaseMutex() } catch {}
+    }
+    $mutex.Dispose()
+}
