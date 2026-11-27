@@ -1,6 +1,10 @@
 import unittest
 
-from scripts.cloud_autopilot import is_clean_editorial_excerpt, slot_already_published_today
+from scripts.cloud_autopilot import (
+    assign_agents_by_domain,
+    is_clean_editorial_excerpt,
+    slot_already_published_today,
+)
 
 
 class LocalAutopilotGuardTests(unittest.TestCase):
@@ -44,6 +48,20 @@ class LocalAutopilotGuardTests(unittest.TestCase):
         self.assertTrue(is_clean_editorial_excerpt(
             "Dragonfly, the first-of-its-kind rotorcraft to explore another world, will launch to Saturn's moon Titan."
         ))
+
+    def test_assign_agents_by_domain_keeps_same_domain_on_one_harvester(self):
+        items = [
+            {"domain": "theguardian.com", "url": "https://www.theguardian.com/a"},
+            {"domain": "npr.org", "url": "https://www.npr.org/1"},
+            {"domain": "npr.org", "url": "https://www.npr.org/2"},
+            {"domain": "theguardian.com", "url": "https://www.theguardian.com/b"},
+            {"domain": "arstechnica.com", "url": "https://arstechnica.com/1"},
+        ]
+        assigned = assign_agents_by_domain(items)
+        self.assertEqual(assigned[0], assigned[3])
+        self.assertEqual(assigned[1], assigned[2])
+        self.assertNotEqual(assigned[0], assigned[1])
+        self.assertNotEqual(assigned[1], assigned[4])
 
 
 if __name__ == "__main__":

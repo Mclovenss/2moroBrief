@@ -276,6 +276,29 @@ def load_history() -> dict:
     return {"version": 1, "published": []}
 
 
+HARVESTER_AGENTS = (
+    "NewsHarvester",
+    "ScienceHarvester",
+    "ReferenceHarvester",
+    "TelemetryHarvester",
+    "CivicHarvester",
+    "PlatformHarvester",
+    "DisclosuresHarvester",
+)
+
+
+def assign_agents_by_domain(items: list[dict], agents: tuple[str, ...] = HARVESTER_AGENTS) -> list[str]:
+    """Assign every capture on the same domain to the same harvester agent (swarm domain-sharding rule)."""
+    domain_map: dict[str, str] = {}
+    result: list[str] = []
+    for item in items:
+        dom = (item.get("domain") or extract_domain(item.get("url", ""))).lower()
+        if dom not in domain_map:
+            domain_map[dom] = agents[len(domain_map) % len(agents)]
+        result.append(domain_map[dom])
+    return result
+
+
 def save_history(data: dict) -> None:
     p = ROOT / "cloud_history.json"
     tmp = p.with_suffix(".json.tmp")
@@ -556,6 +579,13 @@ def probe_verified_passages(
                         loc, _ = locate_target(page, cap)
                         measured = measure_target(page, loc, cap)
                         if measured.get("highlights") and (measured.get("text_coverage") or {}).get("complete"):
+                            # Verify layout stability so harvester won't reject for mid-capture shift
+                            page.wait_for_timeout(250)
+                            measured2 = measure_target(page, loc, cap)
+                            h1 = measured["highlights"][0]
+                            h2 = (measured2.get("highlights") or [{}])[0]
+                            if not h2 or abs(float(h2.get("y", 9999)) - float(h1.get("y", 0))) > 8:
+                                continue
                             used_texts.add(norm_cand)
                             domain_counts[final_dom] = domain_counts.get(final_dom, 0) + 1
                             per_url_found += 1
@@ -1150,7 +1180,7 @@ JSON SCHEMA:
             )
 
     # 5. Write brief.json & upload.json
-    agents = ["NewsHarvester", "ScienceHarvester", "ReferenceHarvester", "TelemetryHarvester", "CivicHarvester", "PlatformHarvester", "DisclosuresHarvester"]
+    assigned_agents = assign_agents_by_domain(verified)
     shots = []
     for i, (beat, v) in enumerate(zip(beats, verified)):
         shot = {
@@ -1189,7 +1219,7 @@ JSON SCHEMA:
                 "id": v["capture_id"],
                 "url": v["url"],
                 "target_text": v["target_text"],
-                "agent": agents[i % len(agents)],
+                "agent": assigned_agents[i],
             }
             for i, v in enumerate(verified)
         ],
