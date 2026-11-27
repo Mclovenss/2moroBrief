@@ -107,7 +107,17 @@ try {
         "--privacy", $Privacy,
         "--skip-if-published"
     )
-    if ($rc -ne 0) { throw "cloud_autopilot.py failed with exit code $rc" }
+    if ($rc -ne 0) {
+        Write-Log "First attempt failed (exit $rc); retrying once in 45 seconds..."
+        Start-Sleep -Seconds 45
+        $rc = Invoke-LoggedCommand $PythonExe @(
+            (Join-Path $RepoRoot "scripts\cloud_autopilot.py"),
+            "--slot", $Slot,
+            "--privacy", $Privacy,
+            "--skip-if-published"
+        )
+        if ($rc -ne 0) { throw "cloud_autopilot.py failed after retry with exit code $rc" }
+    }
 
     # Keep private GitHub backup in sync with updated cloud_history.json
     if ($Privacy -ne "dry_run" -and (Get-Command git -ErrorAction SilentlyContinue)) {

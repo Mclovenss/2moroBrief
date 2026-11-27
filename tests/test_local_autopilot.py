@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.cloud_autopilot import slot_already_published_today
+from scripts.cloud_autopilot import is_clean_editorial_excerpt, slot_already_published_today
 
 
 class LocalAutopilotGuardTests(unittest.TestCase):
@@ -30,6 +30,20 @@ class LocalAutopilotGuardTests(unittest.TestCase):
         self.assertIsNone(slot_already_published_today(history, "midday_longform", today_str="2026-11-26"))
         self.assertIsNone(slot_already_published_today(history, "afternoon_short", today_str="2026-11-26"))
         self.assertIsNone(slot_already_published_today(history, "morning_short", today_str="2026-11-27"))
+
+    def test_is_clean_editorial_excerpt_rejects_boilerplate_and_keeps_journalism(self):
+        self.assertFalse(is_clean_editorial_excerpt(
+            "When you purchase through links on our site, we may earn an affiliate commission. Here's how it works."
+        ))
+        self.assertFalse(is_clean_editorial_excerpt(
+            "Email Powered by Salesforce Marketing Cloud (Privacy Notice / Terms & Conditions) Subscribe now."
+        ))
+        self.assertFalse(is_clean_editorial_excerpt(
+            "Materials provided by Universe Today. Original written by Mark Thompson. Note: Content may be edited."
+        ))
+        self.assertTrue(is_clean_editorial_excerpt(
+            "Dragonfly, the first-of-its-kind rotorcraft to explore another world, will launch to Saturn's moon Titan."
+        ))
 
 
 if __name__ == "__main__":

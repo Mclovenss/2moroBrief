@@ -60,41 +60,52 @@ IMAGE_MODELS = (
 # Direct publisher RSS feeds (real canonical URLs, no Google News redirect wrappers)
 RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
     "uap": [
-        ("The Debrief", "https://thedebrief.org/feed/"),
         ("Space.com", "https://www.space.com/feeds/all"),
         ("NASA", "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
+        ("Universe Today", "https://www.universetoday.com/feed/"),
+        ("Phys.org Space", "https://phys.org/rss-feed/space-news/"),
+        ("LiveScience Space", "https://www.livescience.com/feeds/all"),
         ("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
         ("The Guardian Science", "https://www.theguardian.com/science/rss"),
         ("ScienceDaily Space", "https://www.sciencedaily.com/rss/space_time.xml"),
     ],
     "supernatural": [
+        ("LiveScience", "https://www.livescience.com/feeds/all"),
+        ("Phys.org Science", "https://phys.org/rss-feed/science-news/"),
         ("Smithsonian", "https://www.smithsonianmag.com/rss/latest_articles/"),
-        ("The Debrief", "https://thedebrief.org/feed/"),
         ("The Guardian Science", "https://www.theguardian.com/science/rss"),
         ("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
         ("ScienceDaily Strange", "https://www.sciencedaily.com/rss/strange_offbeat.xml"),
+        ("Universe Today", "https://www.universetoday.com/feed/"),
+        ("NPR Science", "https://feeds.npr.org/1007/rss.xml"),
     ],
     "conspiracy": [
-        ("The Debrief", "https://thedebrief.org/feed/"),
+        ("NPR National", "https://feeds.npr.org/1003/rss.xml"),
+        ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index"),
         ("The Guardian US", "https://www.theguardian.com/us-news/rss"),
         ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
-        ("Smithsonian", "https://www.smithsonianmag.com/rss/history/"),
+        ("Smithsonian History", "https://www.smithsonianmag.com/rss/history/"),
         ("Help Net Security", "https://www.helpnetsecurity.com/feed/"),
+        ("LiveScience History", "https://www.livescience.com/feeds/all"),
+        ("Phys.org Science", "https://phys.org/rss-feed/science-news/"),
     ],
     "tech": [
+        ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
         ("Help Net Security", "https://www.helpnetsecurity.com/feed/"),
+        ("Phys.org Tech", "https://phys.org/rss-feed/technology-news/"),
         ("ScienceDaily Tech", "https://www.sciencedaily.com/rss/top/technology.xml"),
         ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
         ("The Guardian Tech", "https://www.theguardian.com/uk/technology/rss"),
         ("NASA", "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
         ("Space.com", "https://www.space.com/feeds/all"),
-        ("The Debrief", "https://thedebrief.org/feed/"),
     ],
     "scifi": [
         ("Space.com", "https://www.space.com/feeds/all"),
         ("NASA", "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
+        ("Universe Today", "https://www.universetoday.com/feed/"),
+        ("Phys.org Space", "https://phys.org/rss-feed/space-news/"),
         ("ScienceDaily Space", "https://www.sciencedaily.com/rss/space_time.xml"),
-        ("The Debrief", "https://thedebrief.org/feed/"),
+        ("LiveScience", "https://www.livescience.com/feeds/all"),
         ("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
         ("The Guardian Science", "https://www.theguardian.com/science/rss"),
     ],
@@ -210,6 +221,35 @@ BLOCKED_DOMAINS = {
     "instagram.com", "tiktok.com", "pinterest.com", "news.google.com",
 }
 
+SKIP_URL_PATTERNS = (
+    "/weather/", "/sport/", "/sports/", "/entertainment/", "/deals/", "/shopping/",
+    "/buying-guides/", "/toys-lego/", "/podcasts/", "/video/", "/videos/",
+    "/lifestyle/", "/crosswords/", "/reviews/", "/gift-guide", "/coupon",
+)
+
+BOILERPLATE_RE = re.compile(
+    r"cookie|subscribe|sign up|newsletter|privacy policy|privacy notice|all rights reserved|"
+    r"javascript|research rooms will close|thanksgiving|holiday|adobe reader|contact us|"
+    r"affiliate commission|purchase through links|materials provided by|original written by|"
+    r"powered by salesforce|marketing cloud|terms & conditions|terms of use|share this article|"
+    r"follow us on|download the app|image credit|photo credit|editor's note|sponsored content|"
+    r"breaking news alerts|listen to this article|create an account|sign in to continue",
+    re.IGNORECASE,
+)
+
+
+def is_clean_editorial_excerpt(text: str) -> bool:
+    """Reject boilerplate footers, affiliate disclosures, and credit lines."""
+    t = " ".join((text or "").split()).strip()
+    if len(t) < 60 or len(t) > 220:
+        return False
+    if BOILERPLATE_RE.search(t):
+        return False
+    # Reject lines that are mostly uppercase menus or lack basic sentence structure
+    if sum(1 for c in t if c.isalpha()) < 40:
+        return False
+    return True
+
 
 def load_env_key() -> str:
     env_file = ROOT / ".env"
@@ -289,6 +329,8 @@ def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
                     continue
                 dom = extract_domain(link)
                 if dom in BLOCKED_DOMAINS:
+                    continue
+                if any(pat in link.lower() for pat in SKIP_URL_PATTERNS):
                     continue
                 iso_date = today.isoformat()
                 if pub_str:
@@ -385,13 +427,30 @@ def gemini_generate_image(key: str, prompt: str, aspect_ratio: str = "1:1") -> b
     return None
 
 
-def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> list[dict]:
-    """Open candidate URLs at 3x Retina (360x640 @ 3x) and verify live verbatim sentences."""
+def probe_verified_passages(
+    candidates: list[dict],
+    needed: int,
+    lane: str,
+    max_per_domain: int = 1,
+    max_per_url: int = 1,
+) -> list[dict]:
+    """Open candidate URLs at 3x Retina (360x640 @ 3x) and verify live verbatim sentences.
+
+    Each accepted passage MUST pass:
+      1. Editorial boilerplate filter (no affiliate notices, credits, or newsletter footers)
+      2. Exact Playwright 3x Retina locate_target + measure_target visibility check
+      3. Exact tools.source_grounding html_text() normalization match so pipeline.py verify
+         is guaranteed to pass downstream.
+    """
     from playwright.sync_api import sync_playwright
+    from tools.capture_quality import locate_target, measure_target
+    from tools.source_grounding import html_text, normalized
     from tools.swarm_screenshot_harvester import prepare_page_for_broadcast
 
     verified: list[dict] = []
-    used_domains: set[str] = set()
+    domain_counts: dict[str, int] = {}
+    used_urls: set[str] = set()
+    used_texts: set[str] = set()
     today = date.today()
     evergreen = lane in pipeline.EVERGREEN_LANES
 
@@ -402,7 +461,9 @@ def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> l
                 break
             url = item["url"]
             dom = extract_domain(url)
-            if not dom or dom in used_domains or dom in BLOCKED_DOMAINS:
+            if not dom or domain_counts.get(dom, 0) >= max_per_domain or dom in BLOCKED_DOMAINS:
+                continue
+            if url in used_urls or any(pat in url.lower() for pat in SKIP_URL_PATTERNS):
                 continue
             ctx = browser.new_context(
                 viewport={"width": 360, "height": 640},
@@ -420,7 +481,9 @@ def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> l
                     continue
                 final_url = page.url
                 final_dom = extract_domain(final_url)
-                if final_dom in used_domains or final_dom in BLOCKED_DOMAINS:
+                if domain_counts.get(final_dom, 0) >= max_per_domain or final_dom in BLOCKED_DOMAINS:
+                    continue
+                if final_url in used_urls:
                     continue
 
                 # Extract real ISO date if present on page
@@ -453,6 +516,11 @@ def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> l
                 except ValueError:
                     iso_date = today.isoformat()
 
+                # Compute exact source_grounding normalized HTML text once per page
+                page_norm_html = normalized(html_text(page.content()))
+                if len(page_norm_html) < 200:
+                    continue
+
                 # Pull clean visible body paragraphs
                 raw_paras = page.evaluate("""() => {
                     const els = Array.from(document.querySelectorAll('article p, main p, p'));
@@ -460,47 +528,53 @@ def probe_verified_passages(candidates: list[dict], needed: int, lane: str) -> l
                     const seen = new Set();
                     for (const el of els) {
                         const t = (el.innerText || '').replace(/\\s+/g, ' ').trim();
-                        if (t.length < 75 || t.length > 260) continue;
-                        if (/cookie|subscribe|sign up|newsletter|privacy policy|all rights reserved|javascript|research rooms will close|thanksgiving|holiday|adobe reader|contact us/i.test(t)) continue;
+                        if (t.length < 70 || t.length > 280) continue;
+                        if (/cookie|subscribe|sign up|newsletter|privacy policy|privacy notice|all rights reserved|javascript|research rooms will close|thanksgiving|holiday|adobe reader|contact us|affiliate commission|purchase through links|materials provided by|original written by|powered by salesforce|marketing cloud|terms & conditions/i.test(t)) continue;
                         if (seen.has(t)) continue;
                         seen.add(t);
                         out.push(t);
-                        if (out.length >= 8) break;
+                        if (out.length >= 16) break;
                     }
                     return out;
                 }""")
 
-                # Verify that at least one sentence passes the exact production prepare_target visibility check!
-                good_text = None
+                # Verify up to max_per_url distinct passages on this page
+                per_url_found = 0
+                allowed_here = min(max_per_url, max_per_domain - domain_counts.get(final_dom, 0), needed - len(verified))
                 for para in raw_paras:
-                    # Pick the first clean sentence (75-210 chars) or whole short paragraph
+                    if per_url_found >= allowed_here:
+                        break
                     sent_match = re.match(r"^([^.!?]{65,210}[.!?])", para)
                     cand_text = sent_match.group(1).strip() if sent_match else para
-                    if len(cand_text) < 60 or len(cand_text) > 220:
+                    if not is_clean_editorial_excerpt(cand_text):
+                        continue
+                    norm_cand = normalized(cand_text)
+                    if norm_cand in used_texts or norm_cand not in page_norm_html:
                         continue
                     try:
                         cap = {"id": f"probe_{len(verified)+1}", "url": final_url, "target_text": cand_text}
-                        from tools.capture_quality import locate_target, measure_target
                         loc, _ = locate_target(page, cap)
                         measured = measure_target(page, loc, cap)
                         if measured.get("highlights") and (measured.get("text_coverage") or {}).get("complete"):
-                            good_text = cand_text
-                            break
+                            used_texts.add(norm_cand)
+                            domain_counts[final_dom] = domain_counts.get(final_dom, 0) + 1
+                            per_url_found += 1
+                            verified.append({
+                                "capture_id": f"src_{len(verified)+1:02d}_{re.sub(r'[^a-z0-9]', '', final_dom.split('.')[0])[:12]}",
+                                "publisher": item.get("publisher") or final_dom.upper(),
+                                "url": final_url,
+                                "domain": final_dom,
+                                "date": iso_date,
+                                "title": item.get("title") or title,
+                                "target_text": cand_text,
+                            })
+                            print(f"  [VERIFIED {len(verified)}/{needed}] {final_dom} ({iso_date}): {cand_text[:72]}...", flush=True)
                     except Exception:
                         continue
 
-                if good_text:
-                    used_domains.add(final_dom)
-                    verified.append({
-                        "capture_id": f"src_{len(verified)+1:02d}_{re.sub(r'[^a-z0-9]', '', final_dom.split('.')[0])[:12]}",
-                        "publisher": item.get("publisher") or final_dom.upper(),
-                        "url": final_url,
-                        "domain": final_dom,
-                        "date": iso_date,
-                        "title": item.get("title") or title,
-                        "target_text": good_text,
-                    })
-                    print(f"  [VERIFIED {len(verified)}/{needed}] {final_dom} ({iso_date}): {good_text[:72]}...", flush=True)
+                if per_url_found > 0:
+                    used_urls.add(url)
+                    used_urls.add(final_url)
             except Exception as exc:
                 print(f"  [PROBE SKIP] {url[:65]}: {str(exc)[:90]}", flush=True)
             finally:
@@ -833,19 +907,36 @@ def build_production_package(
             ordered_rss = rss_items
         candidates.extend(ordered_rss)
 
-    # Blend related science/tech feeds if a longform needs 8 distinct domains
-    if len(candidates) < needed_captures + 6:
-        for extra_lane in ("uap", "scifi", "tech"):
+    # Blend related science/tech feeds if a longform needs deep multi-source coverage
+    if len(candidates) < needed_captures + 10:
+        for extra_lane in ("uap", "scifi", "supernatural", "tech"):
             if extra_lane != lane:
                 candidates.extend(
                     c for c in fetch_rss_items(extra_lane, max_age_days=max_age)
-                    if c["url"] not in past_urls and "/weather/" not in c["url"]
+                    if c["url"] not in past_urls and not any(pat in c["url"].lower() for pat in SKIP_URL_PATTERNS)
                 )
 
-    print(f"Probing live candidates to verify up to {needed_captures} distinct-domain passages at 3x Retina...", flush=True)
-    verified = probe_verified_passages(candidates[:55], needed=needed_captures, lane=lane)
+    max_per_dom = 3 if video_format == "longform" else 1
+    max_per_url = 2 if video_format == "longform" else 1
+    print(f"Probing live candidates to verify up to {needed_captures} live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
+    verified = probe_verified_passages(
+        candidates[:65],
+        needed=needed_captures,
+        lane=lane,
+        max_per_domain=max_per_dom,
+        max_per_url=max_per_url,
+    )
     if len(verified) < min_captures:
-        raise RuntimeError(f"Only verified {len(verified)}/{min_captures} distinct-domain live passages.")
+        # Second pass: allow deeper multi-passage extraction from verified candidate pages if strict cap fell short
+        verified = probe_verified_passages(
+            candidates[:65],
+            needed=needed_captures,
+            lane=lane,
+            max_per_domain=4,
+            max_per_url=3,
+        )
+    if len(verified) < min_captures:
+        raise RuntimeError(f"Only verified {len(verified)}/{min_captures} live passages.")
     # Shorts get 1 unique cutout per body sentence (shots 1..3); Long-Form gets up to 10 unique cutouts (pipeline cap)
     shot_indices = (
         [1, 2, 3]
