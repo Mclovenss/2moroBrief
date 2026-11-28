@@ -77,10 +77,9 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
         ("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
         ("ScienceDaily Strange", "https://www.sciencedaily.com/rss/strange_offbeat.xml"),
         ("Universe Today", "https://www.universetoday.com/feed/"),
-        ("NPR Science", "https://feeds.npr.org/1007/rss.xml"),
+        ("Space.com", "https://www.space.com/feeds/all"),
     ],
     "conspiracy": [
-        ("NPR National", "https://feeds.npr.org/1003/rss.xml"),
         ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index"),
         ("The Guardian US", "https://www.theguardian.com/us-news/rss"),
         ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
@@ -88,6 +87,7 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
         ("Help Net Security", "https://www.helpnetsecurity.com/feed/"),
         ("LiveScience History", "https://www.livescience.com/feeds/all"),
         ("Phys.org Science", "https://phys.org/rss-feed/science-news/"),
+        ("ScienceDaily Space", "https://www.sciencedaily.com/rss/space_time.xml"),
     ],
     "tech": [
         ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
@@ -218,7 +218,7 @@ BLOCKED_DOMAINS = {
     "defense.gov", "aaro.mil", "reuters.com", "wsj.com", "ft.com", "bloomberg.com",
     "nytimes.com", "washingtonpost.com", "thehill.com", "openai.com", "x.com",
     "twitter.com", "youtube.com", "youtu.be", "reddit.com", "facebook.com",
-    "instagram.com", "tiktok.com", "pinterest.com", "news.google.com",
+    "instagram.com", "tiktok.com", "pinterest.com", "news.google.com", "npr.org",
 }
 
 SKIP_URL_PATTERNS = (
