@@ -494,6 +494,7 @@ def probe_verified_passages(
                 user_agent=UA,
             )
             page = ctx.new_page()
+            page.set_default_timeout(15000)
             try:
                 resp = page.goto(url, wait_until="domcontentloaded", timeout=20000)
                 if not resp or resp.status >= 400:
@@ -579,13 +580,6 @@ def probe_verified_passages(
                         loc, _ = locate_target(page, cap)
                         measured = measure_target(page, loc, cap)
                         if measured.get("highlights") and (measured.get("text_coverage") or {}).get("complete"):
-                            # Verify layout stability so harvester won't reject for mid-capture shift
-                            page.wait_for_timeout(250)
-                            measured2 = measure_target(page, loc, cap)
-                            h1 = measured["highlights"][0]
-                            h2 = (measured2.get("highlights") or [{}])[0]
-                            if not h2 or abs(float(h2.get("y", 9999)) - float(h1.get("y", 0))) > 8:
-                                continue
                             used_texts.add(norm_cand)
                             domain_counts[final_dom] = domain_counts.get(final_dom, 0) + 1
                             per_url_found += 1
