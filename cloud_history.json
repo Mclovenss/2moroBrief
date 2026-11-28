@@ -296,6 +296,28 @@
         "tunguska_meteor.png",
         "tunguska_trees.png"
       ]
+    },
+    {
+      "date": "2026-11-28",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "conspiracy",
+      "slug": "2026-11-28_declassified-dossiers-global-frontiers",
+      "title": "Declassified Files & Cosmic Collisions Revealed",
+      "video_id": "dw7l4ZZAXjI",
+      "url": "https://youtube.com/watch?v=dw7l4ZZAXjI",
+      "privacy": "public",
+      "urls": [
+        "https://www.archives.gov/research/jfk",
+        "https://arstechnica.com/space/2026/11/europes-hera-mission-returns-to-the-chaotic-scene-of-a-cosmic-smashup/",
+        "https://www.theguardian.com/us-news/2026/nov/28/minnesota-somali-uber-driver-death-cair",
+        "https://www.bbc.com/news/articles/c84gnq3qq9rno?at_medium=RSS&at_campaign=rss"
+      ],
+      "cutouts": [
+        "gimbal_sphere_uap.png",
+        "radar_scope_screen.png",
+        "stealth_recon_jet.png"
+      ]
     }
   ]
 }
