@@ -30,9 +30,20 @@ $LatestLog = Join-Path $LogDir "latest.log"
 function Write-Log([string]$Message) {
     $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
     $line = "[$ts] $Message"
-    Add-Content -Path $LogFile -Value $line -Encoding UTF8
-    Set-Content -Path $LatestLog -Value (Get-Content -Path $LogFile -Tail 200) -Encoding UTF8
+    try {
+        Add-Content -Path $LogFile -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
+    }
+    catch {}
     Write-Host $line
+}
+
+function Sync-LatestLog {
+    try {
+        if (Test-Path $LogFile) {
+            Copy-Item -Path $LogFile -Destination $LatestLog -Force -ErrorAction SilentlyContinue
+        }
+    }
+    catch {}
 }
 
 function Invoke-LoggedCommand([string]$Exe, [string[]]$CmdArgs) {
@@ -141,6 +152,7 @@ catch {
     exit 1
 }
 finally {
+    Sync-LatestLog
     if ($acquired) {
         try { $mutex.ReleaseMutex() } catch {}
     }

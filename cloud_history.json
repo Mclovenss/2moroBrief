@@ -237,6 +237,43 @@
         "ancient_monolith_stone.png",
         "cryo_fusion_tokamak.png"
       ]
+    },
+    {
+      "date": "2026-11-27",
+      "slot": "midday_longform",
+      "format": "longform",
+      "lane": "conspiracy",
+      "slug": "2026-11-27_hidden-files-global-dossier-longform",
+      "title": "The Declassified Files: From Forest Secrets to Global Power",
+      "video_id": "D2ReHzf5Pas",
+      "url": "https://youtube.com/watch?v=D2ReHzf5Pas",
+      "privacy": "public",
+      "urls": [
+        "https://www.theguardian.com/us-news/2026/nov/27/bigfoot-enthusiasts-sightings",
+        "https://arstechnica.com/tech-policy/2026/11/intel-faced-a-choice-give-trump-10-or-face-the-consequences/",
+        "https://arstechnica.com/cars/2026/11/ford-unveils-the-gt41-as-it-hopes-to-win-le-mans-again/",
+        "https://arstechnica.com/science/2026/11/draining-peatlands-is-responsible-for-a-few-percent-of-our-global-warming/",
+        "https://www.theguardian.com/us-news/2026/nov/27/purse-found-woman-california-beach-wave",
+        "https://www.theguardian.com/us-news/2026/nov/27/heavy-rain-wind-flooding-us-thanksgiving",
+        "https://www.bbc.co.uk/news/articles/c8wy5p4gdnwvo?at_medium=RSS&at_campaign=rss",
+        "https://www.bbc.co.uk/news/articles/c820q9wgrpyyo?at_medium=RSS&at_campaign=rss",
+        "https://www.bbc.co.uk/news/articles/ckd71ypy9e8eo?at_medium=RSS&at_campaign=rss",
+        "https://www.smithsonianmag.com/history/the-ten-best-history-books-of-2026-180989900/",
+        "https://www.smithsonianmag.com/history/in-peacocks-dig-amy-poehler-plays-an-archaeologist-who-discovers-an-extraordinary-statue-in-greece-what-do-real-experts-think-of-the-tv-series-180989869/",
+        "https://www.smithsonianmag.com/history/scandinavian-countries-slowly-converted-christianity-crusades-took-form-viking-raids-180989836/"
+      ],
+      "cutouts": [
+        "f18_radar_hud.png",
+        "signing_key.png",
+        "neural_bci_implant.png",
+        "humanoid_robot_hand.png",
+        "golden_record.png",
+        "rtg_battery.png",
+        "tic_tac_uap.png",
+        "voyager_probe.png",
+        "u2_spy_plane.png",
+        "ancient_monolith_stone.png"
+      ]
     }
   ]
 }
