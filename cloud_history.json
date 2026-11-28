@@ -274,6 +274,28 @@
         "u2_spy_plane.png",
         "ancient_monolith_stone.png"
       ]
+    },
+    {
+      "date": "2026-11-28",
+      "slot": "morning_short",
+      "format": "short",
+      "lane": "uap",
+      "slug": "2026-11-28_space-data-surveillance-risks",
+      "title": "The Hidden Surveillance Risks In Our Orbit",
+      "video_id": "KfSNXJWb_pc",
+      "url": "https://youtube.com/watch?v=KfSNXJWb_pc",
+      "privacy": "public",
+      "urls": [
+        "https://www.universetoday.com/articles/the-eso-is-deeply-concerned-about-space-data-centers-and-the-rest-of-us-should-be-too",
+        "https://www.space.com/stargazing/skywatching-kit/your-last-chance-ever-to-buy-one-of-the-best-dslrs-the-nikon-d850-is-600-dollars-off-this-black-friday",
+        "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/",
+        "https://www.nasa.gov/organizations/osbp/nasa-enhances-supplier-program-announces-mentor-protege-agreement/"
+      ],
+      "cutouts": [
+        "radio_telescope_dish.png",
+        "tunguska_meteor.png",
+        "tunguska_trees.png"
+      ]
     }
   ]
 }
