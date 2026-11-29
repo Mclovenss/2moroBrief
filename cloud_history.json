@@ -376,6 +376,29 @@
         "blackbird_sr71.png",
         "dragonfly_rotorcraft.png"
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "scifi",
+      "dossier_topic": "Nuclear Fusion Ignition and Star Power Engineering Breakthroughs",
+      "slug": "2026-11-29_star-power-fusion-breakthrough",
+      "title": "How Scientists Finally Unlocked Star Power",
+      "video_id": "t4F0DhCsYNo",
+      "url": "https://youtube.com/watch?v=t4F0DhCsYNo",
+      "privacy": "public",
+      "urls": [
+        "https://www.bbc.com/news/science-environment-63950962",
+        "https://www.theguardian.com/environment/2022/dec/13/us-scientists-confirm-major-breakthrough-in-nuclear-fusion",
+        "https://oilprice.com/Energy/Energy-General/MITs-New-Framework-Aims-to-Tackle-Nuclear-Fusions-Money-Problem.html",
+        "https://www.nature.com/articles/d41586-026-02511-7"
+      ],
+      "cutouts": [
+        "cryo_fusion_tokamak.png",
+        "rtg_battery.png",
+        "golden_record.png"
+      ]
     }
   ]
 }
