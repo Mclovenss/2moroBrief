@@ -340,6 +340,42 @@
         "quantum_chandelier.png",
         "linux_shield.png"
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "midday_longform",
+      "format": "longform",
+      "lane": "tech",
+      "dossier_topic": "AI Agents Exploit Zero Day",
+      "slug": "2026-11-29_ai-agents-zero-day-exploit-longform-r2",
+      "title": "How AI Agents Exploited a Zero-Day Flaw in 11 Minutes",
+      "video_id": "_DzErpiTYgU",
+      "url": "https://youtube.com/watch?v=_DzErpiTYgU",
+      "privacy": "public",
+      "urls": [
+        "https://arstechnica.com/security/2026/11/amazon-says-hackers-ai-agents-found-and-exploited-0-day-with-little-human-input/",
+        "https://www.ibtimes.sg/amazon-exposes-chinese-nexus-hackers-using-ai-agents-exploit-zero-day-flaw-just-11-minutes-96528",
+        "https://cryptobriefing.com/amazon-ai-agents-exploit-zero-day/",
+        "https://thenextweb.com/news/cairn-ai-agents-zero-day-monai-label-cisa-amazon",
+        "https://arstechnica.com/information-technology/2026/11/backblaze-explains-why-its-sharing-customer-information-with-advertisers/",
+        "https://www.helpnetsecurity.com/2026/11/29/week-in-review-exploited-microsoft-entra-connect-health-flaw-gl-inet-cloud-compromised/",
+        "https://www.helpnetsecurity.com/2026/11/27/fifa-cyberattack-data-leak/",
+        "https://www.helpnetsecurity.com/2026/11/27/artex-ai-pentest-framework-china-north-korea-state-hackers/",
+        "https://www.sciencedaily.com/releases/2026/11/261127203633.htm",
+        "https://www.sciencedaily.com/releases/2026/11/261127203631.htm"
+      ],
+      "cutouts": [
+        "server_blade.png",
+        "f18_radar_hud.png",
+        "neural_bci_implant.png",
+        "quantum_chandelier.png",
+        "vault_safe_door.png",
+        "radar_dome_base.png",
+        "signing_key.png",
+        "linux_shield.png",
+        "blackbird_sr71.png",
+        "dragonfly_rotorcraft.png"
+      ]
     }
   ]
 }
