@@ -680,29 +680,31 @@ def apply_dynamic_slide_types(
     sources: list[dict],
     video_format: str,
 ) -> tuple[list[dict], list[dict]]:
-    """Upgrade selected mid-video shots to verified `stat` or `quote` broadsheet cards for visual variety.
+    """Upgrade selected mid-video shots to verified `stat`, `quote`, or `split` cards for visual variety.
 
     - Beat 0 ALWAYS stays `evidence` (signature opening broadsheet headline).
     - Shorts get at most 1 non-evidence pattern interrupt (1 `stat` OR 1 `quote` on Beat 1 or 2).
-    - Long-Form gets up to 2 `stat` + 1 `quote` evenly spaced (never adjacent).
+    - Long-Form gets up to 2 `stat` + 1 `quote` + 1 `split` evenly spaced (never adjacent).
     - Ensures `source["claim"]` contains the exact numeric string so tools.source_grounding passes 100%.
     """
     max_stats = 2 if video_format == "longform" else 1
     max_quotes = 1
-    max_total = 3 if video_format == "longform" else 1
+    max_splits = 1 if video_format == "longform" else 0
+    max_total = 4 if video_format == "longform" else 1
     stat_count = 0
     quote_count = 0
+    split_count = 0
     last_upgraded_idx = -2
 
     out_shots = [dict(s) for s in shots]
     out_sources = [dict(s) for s in sources]
 
     for i in range(1, len(out_shots)):
-        if stat_count + quote_count >= max_total:
+        if stat_count + quote_count + split_count >= max_total:
             break
         if i - last_upgraded_idx < 2:
             continue
-        # Don't convert the final closing beat of a Short so the outro leads cleanly from evidence
+        # Don't convert the final closing beat of a Short so the loop leads cleanly from evidence
         if video_format == "short" and i == len(out_shots) - 1:
             continue
 
@@ -739,6 +741,19 @@ def apply_dynamic_slide_types(
                 })
                 quote_count += 1
                 last_upgraded_idx = i
+                continue
+
+        # On Long-Form mid-video (beat 4+), promote 1 comparison shot to SplitSlide pairing two live captures
+        if split_count < max_splits and i >= 4 and out_shots[0].get("capture_id") != out_shots[i].get("capture_id"):
+            out_shots[i].update({
+                "type": "split",
+                "splitTopLabel": out_shots[i].get("sourceLabel") or "PRIMARY RECORD",
+                "splitBottomCaptureId": out_shots[0]["capture_id"],
+                "splitBottomBbox": out_shots[0].get("bbox", [100, 100, 800, 200]),
+                "splitBottomLabel": out_shots[0].get("sourceLabel") or "INITIAL REPORT",
+            })
+            split_count += 1
+            last_upgraded_idx = i
     return out_shots, out_sources
 
 
@@ -1320,9 +1335,15 @@ def build_production_package(
         if c["url"] not in past_urls and not is_offtopic_or_deal(c["url"], c.get("title", ""))
     ]
     if not chosen_dossier_topic and rss_items:
+        q_count = 3 if video_format == "longform" else 2
+        q_desc = (
+            '["incident query", "technical or agency mechanism query", "historical precedent or broader impact query"]'
+            if video_format == "longform"
+            else '["focused 4-6 word news search query", "alternate 4-6 word query"]'
+        )
         focus_prompt = (
             f"Pick the SINGLE most compelling `{lane}` story below (UFOs/UAPs, unexplained cosmic/scientific mysteries, declassified archives, frontier AI/quantum/energy tech, or real space/sci-fi missions — NEVER shopping deals, gift guides, toys, weather, sports, or local crime). "
-            f"Return JSON {{\"primary_index\": 0, \"story_topic\": \"short topic name\", \"search_queries\": [\"focused 4-6 word news search query\", \"alternate 4-6 word query\"]}}:\n"
+            f"Return JSON {{\"primary_index\": 0, \"story_topic\": \"short topic name\", \"search_queries\": {q_desc}}}:\n"
             + json.dumps([{"i": i, "title": r["title"], "domain": r["domain"]} for i, r in enumerate(rss_items[:25])])
         )
         try:
@@ -1334,14 +1355,14 @@ def build_production_package(
             chosen_dossier_topic = str(pick.get("story_topic") or primary_item["title"]).strip()[:120]
             print(f"Selected single breaking story: {chosen_dossier_topic}", flush=True)
             _add_candidate(primary_item)
-            queries = [str(q).strip() for q in (pick.get("search_queries") or []) if str(q).strip()][:2]
+            queries = [str(q).strip() for q in (pick.get("search_queries") or []) if str(q).strip()][:q_count]
             if not queries:
                 queries = [" ".join(re.findall(r"[A-Za-z0-9]+", primary_item["title"])[:6])]
             for q in queries:
-                for item in fetch_bing_news_items(q, max_age_days=max_age, limit=14):
+                for item in fetch_bing_news_items(q, max_age_days=max_age, limit=18 if video_format == "longform" else 14):
                     _add_candidate(item)
             primary_tokens = {
-                t for t in re.findall(r"[a-z0-9]{4,}", primary_item["title"].lower())
+                t for t in re.findall(r"[a-z0-9]{4,}", (primary_item["title"] + " " + (chosen_dossier_topic or "")).lower())
                 if t not in {"that", "this", "with", "from", "have", "about", "after", "could", "what", "when", "into", "over", "their", "says", "scientists", "study"}
             }
             for item in rss_items:
@@ -1353,11 +1374,18 @@ def build_production_package(
             for item in rss_items[:12]:
                 _add_candidate(item)
 
+    # Sort fallback candidates by topic token overlap first so Long-Form never drifts into random unrelated stories
+    topic_tokens = {
+        t for t in re.findall(r"[a-z0-9]{4,}", (chosen_dossier_topic or "").lower())
+        if t not in {"that", "this", "with", "from", "have", "about", "after", "files", "mystery", "declassified"}
+    }
     fallback_candidates: list[dict] = []
     for item in rss_items:
         u = canonicalize_url(item["url"])
         if u not in seen_cand_urls and u not in past_urls and not is_offtopic_or_deal(u, item.get("title", "")):
-            fallback_candidates.append({**item, "url": u})
+            overlap = len(topic_tokens & set(re.findall(r"[a-z0-9]{4,}", item.get("title", "").lower())))
+            fallback_candidates.append({**item, "url": u, "_overlap": overlap})
+    fallback_candidates.sort(key=lambda r: -r.get("_overlap", 0))
 
     max_per_dom = 3 if video_format == "longform" else 1
     probe_target = needed_captures + 4
@@ -1474,7 +1502,7 @@ def _execute_authored_attempt(
     word_guidance = (
         "LONG-FORM SINGLE-MYSTERY DEEP DIVE (2.5 to 3.5 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 15 to 20 words each (crisp documentary pace under 7.5 seconds per sentence), structured across 3 clear documentary chapters."
         if video_format == "longform"
-        else "HIGH-RETENTION SHORT (26 to 32 seconds): Beat 1 (opening hook) MUST be 7 to 9 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 14 words each; Beat 4 (closer) must be 11 to 15 words ending with an engaging comment-driving prompt (using a period not a question mark)."
+        else "HIGH-RETENTION LOOPING SHORT (24 to 30 seconds): Beat 1 (opening hook) MUST be 7 to 9 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 14 words each; Beat 4 (closer) must be 10 to 14 words ending with a punchy open-loop thought that flows naturally back into Beat 1's opening mystery for seamless Shorts rewatches (using a period, not a question mark)."
     )
     title_guidance = (
         "Single-mystery curiosity-gap YouTube title (max 68 characters, NO hashtags inside title, NO 'Topic A, Topic B & Topic C' lists, NO angle brackets). NEVER use Shorts-feed throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide in titles — frame declassified records around curiosity and official archives."
@@ -1706,6 +1734,19 @@ JSON SCHEMA:
         raw_shots.append(shot)
 
     shots, sources = apply_dynamic_slide_types(raw_shots, raw_sources, video_format)
+
+    # Shorts get a rapid 0.75s silent visual brand stamp for seamless looping (no 3.5s swipe-away drag);
+    # Long-Forms keep the full 3.5s narrated outro added by pipeline.py's ensure_outro_shot().
+    if video_format == "short" and shots:
+        shots.append({
+            "type": "outro",
+            "capture_id": shots[0]["capture_id"],
+            "duration": 0.75,
+            "bbox": [0, 0, 100, 100],
+            "sourceLabel": "2moroBrief",
+            "headline": "Unexplained files. Frontier tech.",
+            "quoteText": "Stay ahead of tomorrow.",
+        })
 
     brief = {
         "slug": f"{slug_base}-{today_str.replace('-', '')}",

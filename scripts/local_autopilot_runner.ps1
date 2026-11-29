@@ -130,6 +130,12 @@ try {
         Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "scripts\analytics_coach.py")) | Out-Null
     }
 
+    # Weekly Sunday morning 48h underperformer title + thumbnail rescue (max 2 stalled videos/week)
+    if ($Slot -eq "morning_short" -and ((Get-Date).DayOfWeek -eq "Sunday") -and (Test-Path (Join-Path $RepoRoot "scripts\rescue_underperformers.py"))) {
+        Write-Log "Running weekly 48h underperformer title/thumbnail rescue..."
+        Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "scripts\rescue_underperformers.py"), "--apply", "--max", "2") | Out-Null
+    }
+
     Write-Log "Running scripts/cloud_autopilot.py --slot $Slot --privacy $Privacy --skip-if-published"
     $rc = Invoke-LoggedCommand $PythonExe @(
         (Join-Path $RepoRoot "scripts\cloud_autopilot.py"),
@@ -162,6 +168,12 @@ try {
             Invoke-LoggedCommand "git" @("commit", "-m", "chore(local-autopilot): record $DateStamp $Slot in cloud_history.json") | Out-Null
             Invoke-LoggedCommand "git" @("push", "origin", "main") | Out-Null
         }
+    }
+
+    # Keep 14-day intermediate disk hygiene and refresh logs/daily_status.md after each run
+    if (Test-Path (Join-Path $RepoRoot "scripts\maintenance_hygiene.py")) {
+        Write-Log "Running 14-day disk hygiene and refreshing daily_status.md..."
+        Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "scripts\maintenance_hygiene.py"), "--keep-days", "14") | Out-Null
     }
 
     Write-Log "=== Completed 2moroBrief Local Autopilot | slot=$Slot ==="

@@ -128,6 +128,7 @@ const ShotSlide: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => 
           channelName={shot.sourceLabel ?? "2moroBrief"}
           tagline={shot.headline ?? "Unexplained files. Frontier tech."}
           subTagline={shot.quoteText ?? "Stay ahead of tomorrow."}
+          playAudio={(shot.duration ?? 3.5) >= 2.0}
         />
       );
     case "full_bleed":
@@ -184,14 +185,28 @@ const MainVideo: React.FC<Brief> = (props) => {
                       duration: firstCutout?.duration,
                     }}>
                     <ShotSlide shot={shot} index={i} />
+                    {i === 0 && shot.type !== "outro" && (
+                      <Sequence durationInFrames={14}>
+                        <Audio src={staticFile("sfx/hook_thud.wav")} volume={0.28} />
+                      </Sequence>
+                    )}
                     {i > 0 && shot.type !== "outro" && (
                       <Sequence durationInFrames={14}>
                         <Audio src={staticFile("sfx/paper_whoosh.wav")} volume={0.22} />
                       </Sequence>
                     )}
-                    {(shot.type === "stat" || shot.type === "quote") && (
+                    {(shot.type === "stat" || shot.type === "quote" || shot.type === "split") && (
                       <Sequence from={2} durationInFrames={16}>
                         <Audio src={staticFile("sfx/stat_chime.wav")} volume={0.18} />
+                      </Sequence>
+                    )}
+                    {i < activeBrief.shots.length - 1 &&
+                      (activeBrief.shots[i + 1].type === "stat" ||
+                        activeBrief.shots[i + 1].type === "quote" ||
+                        activeBrief.shots[i + 1].type === "split") &&
+                      frames > 24 && (
+                      <Sequence from={frames - 20} durationInFrames={20}>
+                        <Audio src={staticFile("sfx/tension_riser.wav")} volume={0.15} />
                       </Sequence>
                     )}
                     {shotCutouts.map((plan) => (

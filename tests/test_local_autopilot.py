@@ -218,6 +218,66 @@ class LocalAutopilotGuardTests(unittest.TestCase):
             up = inject_longform_chapters(rd, {"title": "Test", "description": "Summary text."})
             self.assertIn("Chapters:\n00:00 Opening Breach\n00:45 Autonomous Exploit\n01:25 Global Defense", up["description"])
 
+    def test_wave4_split_slide_rescue_hygiene_and_sfx(self):
+        import os
+        from pathlib import Path
+        import tempfile
+        import time
+        from scripts.maintenance_hygiene import prune_old_intermediates
+        from scripts.rescue_underperformers import find_rescue_candidates
+        from tools.sfx_assets import generate_all
+
+        # 1. Verify SplitSlide activates on Long-Form beat >= 4
+        raw_shots = [
+            {"type": "evidence", "capture_id": f"src_{i:02d}", "sourceLabel": f"SRC {i}", "duration": 10.0, "bbox": [100, 100, 800, 200]}
+            for i in range(6)
+        ]
+        raw_sources = [
+            {"url": f"https://example{i}.com/a", "publisher": f"PUB {i}", "claim": "Plain claim.", "excerpt": "Plain excerpt without numbers or quotes."}
+            for i in range(6)
+        ]
+        shots_l, _ = apply_dynamic_slide_types(raw_shots, raw_sources, "longform")
+        self.assertEqual(shots_l[4]["type"], "split")
+        self.assertEqual(shots_l[4]["splitBottomCaptureId"], "src_00")
+
+        # 2. Verify 48h underperformer rescue candidate filtering
+        hist = {
+            "published": [
+                {"date": "2026-11-25", "video_id": "low1", "privacy": "public", "title": "Stalled Short"},
+                {"date": "2026-11-25", "video_id": "high1", "privacy": "public", "title": "Winner Short"},
+                {"date": "2026-11-29", "video_id": "too_new", "privacy": "public", "title": "Today Short"},
+                {"date": "2026-11-24", "video_id": "already", "privacy": "public", "title": "Done", "rescued_at": "2026-11-27T00:00:00+00:00"},
+            ]
+        }
+        stats = {
+            "low1": {"views": 8, "title": "Stalled Short"},
+            "high1": {"views": 178, "title": "Winner Short"},
+            "too_new": {"views": 3, "title": "Today Short"},
+            "already": {"views": 5, "title": "Done"},
+        }
+        cands = find_rescue_candidates(hist, stats, today=date(2026, 11, 29), view_threshold=40)
+        self.assertEqual([c["video_id"] for c in cands], ["low1"])
+
+        # 3. Verify 14-day intermediate pruning and 5 SFX WAV generation
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            old_dir = troot / "2026-11-01_old"
+            new_dir = troot / "2026-11-28_new"
+            old_dir.mkdir()
+            new_dir.mkdir()
+            (old_dir / "a.txt").write_text("old")
+            (new_dir / "b.txt").write_text("new")
+            old_ts = time.time() - 20 * 86400
+            os.utime(old_dir, (old_ts, old_ts))
+            res = prune_old_intermediates(keep_days=14, dry_run=False, target_dirs=[troot])
+            self.assertEqual(res["removed_count"], 1)
+            self.assertFalse(old_dir.exists())
+            self.assertTrue(new_dir.exists())
+
+            sfx_out = generate_all(troot / "sfx")
+            names = {p.name for p in sfx_out}
+            self.assertEqual(names, {"paper_whoosh.wav", "cutout_slap.wav", "stat_chime.wav", "hook_thud.wav", "tension_riser.wav"})
+
 
 if __name__ == "__main__":
     unittest.main()

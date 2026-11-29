@@ -215,7 +215,7 @@ export const SplitSlide: React.FC<SplitSlideProps> = ({
               fontFamily: "monospace",
             }}
           >
-            SPLIT TELEMETRY
+            DUAL SOURCE COMPARISON
           </div>
         </div>
 

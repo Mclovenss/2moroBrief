@@ -90,11 +90,54 @@ def _make_stat_chime(duration: float = 0.42) -> list[float]:
     return out
 
 
+def _make_hook_thud(duration: float = 0.38) -> list[float]:
+    """Low cinematic documentary impact at Frame 0 to freeze mobile scrollers."""
+    rng = random.Random(20261129)
+    n = int(RATE * duration)
+    out = [0.0] * n
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        # Sub-bass pitch drop 105 Hz -> 42 Hz with crisp initial transient click
+        freq = 42.0 + 63.0 * math.exp(-t * 14.0)
+        sub_env = math.exp(-t / 0.11) * (1.0 - math.exp(-t / 0.003))
+        sub = math.sin(2 * math.pi * freq * t) * sub_env * 0.85
+        white = rng.uniform(-1.0, 1.0)
+        lp += 0.18 * (white - lp)
+        click = lp * math.exp(-t / 0.014) * 0.35
+        out[i] = sub + click
+    return out
+
+
+def _make_tension_riser(duration: float = 0.65) -> list[float]:
+    """Subtle ascending filtered air-and-tone swell leading into stat/quote/split reveals."""
+    rng = random.Random(20261130)
+    n = int(RATE * duration)
+    out = [0.0] * n
+    lp1, lp2 = 0.0, 0.0
+    for i in range(n):
+        u = i / n
+        t = i / RATE
+        # Smooth exponential crescendo tapering cleanly in the last 10% to avoid any click
+        tail = 1.0 if u < 0.90 else max(0.0, (1.0 - u) / 0.10)
+        env = (u ** 2.1) * tail
+        white = rng.uniform(-1.0, 1.0)
+        cutoff = 0.02 + 0.14 * (u ** 1.6)
+        lp1 += cutoff * (white - lp1)
+        lp2 += cutoff * (lp1 - lp2)
+        freq = 180.0 + 140.0 * (u ** 1.5)
+        tone = 0.32 * math.sin(2 * math.pi * freq * t)
+        out[i] = (lp2 * 0.72 + tone) * env
+    return out
+
+
 def generate_all(out_dir: Path) -> list[Path]:
     files = [
         (out_dir / "paper_whoosh.wav", _make_paper_whoosh()),
         (out_dir / "cutout_slap.wav", _make_cutout_slap()),
         (out_dir / "stat_chime.wav", _make_stat_chime()),
+        (out_dir / "hook_thud.wav", _make_hook_thud()),
+        (out_dir / "tension_riser.wav", _make_tension_riser()),
     ]
     paths = []
     for p, samples in files:
