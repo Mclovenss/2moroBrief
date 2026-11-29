@@ -60,12 +60,25 @@ function Invoke-LoggedCommand([string]$Exe, [string[]]$CmdArgs) {
     }
 }
 
+# Keep Windows awake (system required, display optional) during renders so sleep never aborts a run
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class SleepGuard {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+    public const uint ES_CONTINUOUS = 0x80000000;
+    public const uint ES_SYSTEM_REQUIRED = 0x00000001;
+}
+"@ -ErrorAction SilentlyContinue
+
 # Named system mutex ensures catch-up slots after PC wake run sequentially, never overlapping
 $mutexCreated = $false
 $mutex = New-Object System.Threading.Mutex($false, "Global\2moroBriefLocalAutopilot", [ref]$mutexCreated)
 $acquired = $false
 
 try {
+    try { [SleepGuard]::SetThreadExecutionState([SleepGuard]::ES_CONTINUOUS -bor [SleepGuard]::ES_SYSTEM_REQUIRED) | Out-Null } catch {}
     Write-Log "=== Starting 2moroBrief Local Autopilot | slot=$Slot | privacy=$Privacy ==="
     # Wait up to 40 minutes if another catch-up slot is finishing
     try {
@@ -152,6 +165,7 @@ catch {
     exit 1
 }
 finally {
+    try { [SleepGuard]::SetThreadExecutionState([SleepGuard]::ES_CONTINUOUS) | Out-Null } catch {}
     Sync-LatestLog
     if ($acquired) {
         try { $mutex.ReleaseMutex() } catch {}

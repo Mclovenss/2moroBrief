@@ -112,10 +112,13 @@ RSS_FEEDS: dict[str, list[tuple[str, str]]] = {
 }
 
 # Curated verified archival & scientific dossier seeds for focused single-story episodes
+# Each dossier includes a targeted `search_query` so live Bing News RSS can expand it
+# into 8-12 cohesive single-mystery sources for Sunday Long-Form deep dives.
 ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
     "uap": [
         {
             "topic": "Pentagon Navy UAP Videos, Project Blue Book and NASA UAP Study",
+            "search_query": "Pentagon Navy UAP declassified report NASA",
             "urls": [
                 ("The Guardian", "https://www.theguardian.com/world/2020/apr/27/pentagon-releases-three-ufo-videos-taken-by-us-navy-pilots", "2020-04-27"),
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-52457805", "2020-04-28"),
@@ -126,6 +129,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
         },
         {
             "topic": "Interstellar Object Oumuamua and Alien Probe Theories",
+            "search_query": "Oumuamua interstellar object NASA Harvard alien probe",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/solar-system/comets/oumuamua/", "2023-03-22"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-41757069", "2017-10-27"),
@@ -136,6 +140,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
         },
         {
             "topic": "SETI Search for Extraterrestrial Technosignatures and Alien Radio Signals",
+            "search_query": "SETI technosignatures alien radio signal NASA breakthrough listen",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/exoplanets/search-for-life/", "2024-01-01"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
@@ -143,10 +148,41 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
                 ("Space.com", "https://www.space.com/25325-fermi-paradox.html", "2023-01-01"),
             ],
         },
+        {
+            "topic": "Roswell 1947 Incident and Project Mogul Declassified Air Force Files",
+            "search_query": "Roswell 1947 UFO Project Mogul Air Force declassified",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/magazine-29342407", "2014-09-25"),
+                ("Space.com", "https://www.space.com/roswell-ufo-crash-what-really-happened", "2023-07-08"),
+                ("LiveScience", "https://www.livescience.com/space/extraterrestrial-life/roswell-ufo-crash-what-really-happened", "2024-07-08"),
+                ("Smithsonian", "https://www.smithsonianmag.com/smithsonian-institution/in-1947-high-altitude-balloon-crash-landed-roswell-aliens-never-left-180963917/", "2017-06-30"),
+            ],
+        },
+        {
+            "topic": "Rendlesham Forest 1980 Military Base Lights Encounter",
+            "search_query": "Rendlesham Forest UFO 1980 RAF Woodbridge military files",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/uk-england-suffolk-55365526", "2020-12-26"),
+                ("The Guardian", "https://www.theguardian.com/uk-news/2015/jul/13/rendlesham-forest-ufo-sighting-colonel-charles-halt", "2015-07-13"),
+                ("Space.com", "https://www.space.com/rendlesham-forest-ufo-incident", "2023-12-26"),
+                ("LiveScience", "https://www.livescience.com/rendlesham-forest-ufo-incident.html", "2022-12-26"),
+            ],
+        },
+        {
+            "topic": "Congressional UAP Hearings and Pentagon AARO Unresolved Cases",
+            "search_query": "Pentagon AARO UAP annual report Congress unresolved sightings",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/world-us-canada-66320498", "2023-07-26"),
+                ("The Guardian", "https://www.theguardian.com/us-news/2023/jul/26/ufo-hearing-congress-david-grusch-whistleblower", "2023-07-26"),
+                ("Space.com", "https://www.space.com/pentagon-aaro-uap-report-2024", "2024-11-15"),
+                ("LiveScience", "https://www.livescience.com/space/extraterrestrial-life/pentagon-uap-report-hundreds-of-new-ufo-sightings", "2024-11-15"),
+            ],
+        },
     ],
     "supernatural": [
         {
             "topic": "The 1977 Wow Signal and Unexplained Cosmic Radio Anomalies",
+            "search_query": "1977 Wow Signal radio anomaly astronomers SETI",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
                 ("The Guardian", "https://www.theguardian.com/science/2017/jun/07/wow-signal-mystery-solved-astronomers-say", "2017-06-07"),
@@ -156,6 +192,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
         },
         {
             "topic": "The 1908 Tunguska Explosion Mystery in Siberia",
+            "search_query": "1908 Tunguska explosion Siberia asteroid mystery NASA",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/solar-system/asteroids/tunguska-the-largest-recent-impact-event/", "2023-06-30"),
                 ("BBC News", "https://www.bbc.com/future/article/20160628-the-mystery-of-the-siberian-explosion", "2016-06-28"),
@@ -163,30 +200,113 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
                 ("Space.com", "https://www.space.com/5573-tunguska-event-100-years-later.html", "2008-06-30"),
             ],
         },
+        {
+            "topic": "Fast Radio Bursts From Deep Space and Repeating Cosmic Signals",
+            "search_query": "fast radio bursts FRB repeating cosmic signal astronomers",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/universe/fast-radio-bursts/", "2024-01-01"),
+                ("Space.com", "https://www.space.com/fast-radio-bursts-explained", "2024-05-01"),
+                ("LiveScience", "https://www.livescience.com/space/astronomy/fast-radio-bursts-explained", "2024-06-01"),
+                ("BBC News", "https://www.bbc.com/news/science-environment-46811618", "2019-01-09"),
+            ],
+        },
+        {
+            "topic": "Antikythera Mechanism Ancient Greek Astronomical Computer",
+            "search_query": "Antikythera mechanism ancient Greek computer gears discovery",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/science-environment-56377567", "2021-03-12"),
+                ("The Guardian", "https://www.theguardian.com/science/2021/mar/12/scientists-move-closer-to-solving-mystery-of-antikythera-mechanism", "2021-03-12"),
+                ("Smithsonian", "https://www.smithsonianmag.com/history/decoding-antikythera-mechanism-first-computer-180953979/", "2015-02-01"),
+                ("LiveScience", "https://www.livescience.com/antikythera-mechanism.html", "2024-07-01"),
+            ],
+        },
+        {
+            "topic": "The Bloop and Unexplained Deep Ocean Acoustic Anomalies",
+            "search_query": "NOAA Bloop deep ocean mysterious sound iceberg acoustics",
+            "urls": [
+                ("NOAA", "https://oceanservice.noaa.gov/facts/bloop.html", "2024-06-16"),
+                ("LiveScience", "https://www.livescience.com/planet-earth/oceans/what-was-the-bloop", "2024-05-01"),
+                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/the-mystery-of-the-bloop-is-solved-180949328/", "2014-01-13"),
+                ("BBC News", "https://www.bbc.com/future/article/20170626-the-mystery-of-the-bloop-the-loudest-sound-ever-recorded", "2017-06-26"),
+            ],
+        },
+        {
+            "topic": "Ball Lightning and Unexplained Atmospheric Plasma Phenomena",
+            "search_query": "ball lightning scientific explanation plasma mystery physics",
+            "urls": [
+                ("LiveScience", "https://www.livescience.com/planet-earth/weather/what-is-ball-lightning", "2024-05-01"),
+                ("Smithsonian", "https://www.smithsonianmag.com/science-nature/what-is-ball-lightning-180972540/", "2019-07-01"),
+                ("BBC News", "https://www.bbc.com/future/article/20150720-the-mystery-of-ball-lightning", "2015-07-20"),
+                ("The Guardian", "https://www.theguardian.com/science/2014/jan/20/ball-lightning-captured-on-camera-chinese-scientists", "2014-01-20"),
+            ],
+        },
     ],
     "conspiracy": [
         {
-            "topic": "Declassified CIA MKUltra Mind Control Program and FOIA Archives",
+            "topic": "Declassified CIA Cold War Secret Archive Programs and FOIA Releases",
+            "search_query": "CIA declassified Cold War FOIA archives Senate investigation",
             "urls": [
                 ("The Guardian", "https://www.theguardian.com/us-news/2019/sep/06/from-mind-control-to-murder-how-a-deadly-fall-revealed-the-cias-darkest-secrets", "2019-09-06"),
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-41768400", "2017-10-27"),
                 ("U.S. National Archives", "https://www.archives.gov/research/jfk", "2023-06-30"),
-                ("NPR", "https://www.npr.org/2019/09/09/758989641/the-cias-secret-quest-for-mind-control-torture-lsd-and-a-poisoner-in-chief", "2019-09-09"),
+                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/what-we-know-about-cias-midcentury-mind-control-project-180962836/", "2017-04-13"),
             ],
         },
         {
             "topic": "Declassified Area 51 CIA U2 Reconnaissance History",
+            "search_query": "Area 51 CIA declassified U2 Oxcart Groom Lake files",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-23731759", "2013-08-16"),
                 ("The Guardian", "https://www.theguardian.com/world/2013/aug/16/area-51-cia-report-declassified-u2", "2013-08-16"),
-                ("NPR", "https://www.npr.org/sections/thetwo-way/2013/08/16/212553762/cia-acknowledges-area-51-exists-in-newly-released-documents", "2013-08-16"),
+                ("Space.com", "https://www.space.com/23476-area-51-declassified-cold-war-documents.html", "2013-11-06"),
                 ("U.S. National Archives", "https://www.archives.gov/research/military/air-force/ufos", "1985-01-01"),
+            ],
+        },
+        {
+            "topic": "Project Azorian CIA Secret Deep Sea Submarine Recovery Mission",
+            "search_query": "CIA Project Azorian Glomar Explorer Soviet submarine K-129 declassified",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/future/article/20180220-the-secret-cia-mission-to-steal-a-sunken-soviet-submarine", "2018-02-20"),
+                ("Smithsonian", "https://www.smithsonianmag.com/history/the-secret-cia-mission-to-raise-a-sunken-soviet-submarine-180969538/", "2018-07-01"),
+                ("The Guardian", "https://www.theguardian.com/world/2010/feb/13/cia-soviet-submarine-project-azorian", "2010-02-13"),
+                ("CIA Reading Room", "https://www.cia.gov/readingroom/collection/project-azorian", "2010-02-12"),
+            ],
+        },
+        {
+            "topic": "CIA Project Stargate Declassified Remote Viewing Files",
+            "search_query": "CIA Stargate Project declassified remote viewing FOIA documents",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/world-us-canada-38663522", "2017-01-18"),
+                ("The Guardian", "https://www.theguardian.com/us-news/2017/jan/18/cia-declassifies-millions-of-pages-of-documents-online", "2017-01-18"),
+                ("LiveScience", "https://www.livescience.com/57548-cia-releases-declassified-documents-online.html", "2017-01-19"),
+                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/cia-releases-13-million-pages-declassified-documents-online-180961844/", "2017-01-18"),
+            ],
+        },
+        {
+            "topic": "Operation Paperclip Secret Cold War Rocket Scientists Program",
+            "search_query": "Operation Paperclip declassified US intelligence rocket scientists NASA",
+            "urls": [
+                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/why-us-government-brought-nazi-scientists-america-after-world-war-ii-180961110/", "2016-11-16"),
+                ("BBC News", "https://www.bbc.com/future/article/20140905-the-nazis-space-age-legacy", "2014-09-05"),
+                ("The Guardian", "https://www.theguardian.com/science/2014/feb/11/operation-paperclip-annie-jacobsen-review", "2014-02-11"),
+                ("U.S. National Archives", "https://www.archives.gov/iwg/declassified-records", "2016-08-15"),
+            ],
+        },
+        {
+            "topic": "Cold War Numbers Stations Mysterious Shortwave Spy Broadcasts",
+            "search_query": "numbers stations Cold War mysterious shortwave radio spy broadcasts",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/magazine-24910397", "2013-11-16"),
+                ("The Guardian", "https://www.theguardian.com/technology/2014/jul/23/numbers-stations-shortwave-radio-spies", "2014-07-23"),
+                ("Smithsonian", "https://www.smithsonianmag.com/history/the-mysterious-radio-stations-that-may-be-broadcasting-coded-messages-to-spies-180954524/", "2015-03-10"),
+                ("Ars Technica", "https://arstechnica.com/information-technology/2014/02/the-eerie-world-of-numbers-stations/", "2014-02-15"),
             ],
         },
     ],
     "scifi": [
         {
             "topic": "Voyager One Interstellar Frontier and Deep Space Engineering",
+            "search_query": "NASA Voyager 1 interstellar space signal engineering update",
             "urls": [
                 ("NASA", "https://science.nasa.gov/mission/voyager/", "2024-01-01"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-68877002", "2024-04-22"),
@@ -196,11 +316,52 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
         },
         {
             "topic": "NASA Dragonfly Nuclear Rotorcraft Mission to Saturn Moon Titan",
+            "search_query": "NASA Dragonfly nuclear rotorcraft Titan Saturn mission",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/mission/dragonfly/", "2024-04-16"),
                 ("NASA News", "https://www.nasa.gov/news-release/nasas-dragonfly-rotorcraft-mission-to-saturns-moon-titan-confirmed/", "2024-04-16"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-48791447", "2019-06-27"),
                 ("The Guardian", "https://www.theguardian.com/science/2019/jun/27/nasa-dragonfly-mission-titan-saturn-moon", "2019-06-27"),
+            ],
+        },
+        {
+            "topic": "NASA Europa Clipper Mission to Jupiter Hidden Subsurface Ocean",
+            "search_query": "NASA Europa Clipper Jupiter moon subsurface ocean life",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/mission/europa-clipper/", "2024-10-14"),
+                ("BBC News", "https://www.bbc.com/news/articles/c1e8k5w9x4eo", "2024-10-14"),
+                ("The Guardian", "https://www.theguardian.com/science/2024/oct/14/nasa-europa-clipper-launch-jupiter-moon", "2024-10-14"),
+                ("Space.com", "https://www.space.com/nasa-europa-clipper-mission-overview", "2024-10-14"),
+            ],
+        },
+        {
+            "topic": "James Webb Space Telescope Early Universe Impossible Galaxies",
+            "search_query": "James Webb Space Telescope earliest galaxies little red dots discovery",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/mission/webb/", "2024-01-01"),
+                ("ESA Webb", "https://esawebb.org/about/", "2024-01-01"),
+                ("Space.com", "https://www.space.com/james-webb-space-telescope-early-galaxies-mystery", "2024-08-01"),
+                ("LiveScience", "https://www.livescience.com/space/astronomy/james-webb-space-telescope-little-red-dots", "2024-10-01"),
+            ],
+        },
+        {
+            "topic": "Saturn Moon Enceladus Hydrothermal Plumes and Ocean World Science",
+            "search_query": "Saturn moon Enceladus ocean plumes phosphorus life NASA Cassini",
+            "urls": [
+                ("NASA Science", "https://science.nasa.gov/saturn/moons/enceladus/", "2024-01-01"),
+                ("BBC News", "https://www.bbc.com/news/science-environment-65902421", "2023-06-14"),
+                ("The Guardian", "https://www.theguardian.com/science/2023/jun/14/phosphorus-found-on-saturn-moon-enceladus-boosts-hopes-of-alien-life", "2023-06-14"),
+                ("Space.com", "https://www.space.com/enceladus-phosphorus-building-block-of-life-cassini", "2023-06-14"),
+            ],
+        },
+        {
+            "topic": "Nuclear Fusion Ignition and Star Power Engineering Breakthroughs",
+            "search_query": "nuclear fusion ignition breakthrough tokamak laser energy physics",
+            "urls": [
+                ("BBC News", "https://www.bbc.com/news/science-environment-63950962", "2022-12-13"),
+                ("The Guardian", "https://www.theguardian.com/environment/2022/dec/13/us-scientists-confirm-major-breakthrough-in-nuclear-fusion", "2022-12-13"),
+                ("LiveScience", "https://www.livescience.com/nuclear-fusion-breakthrough-explained", "2023-12-15"),
+                ("Space.com", "https://www.space.com/nuclear-fusion-propulsion-deep-space-rockets", "2024-02-01"),
             ],
         },
     ],
@@ -209,7 +370,8 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
 
 SLOT_SCHEDULE = {
     "morning_short": {"format": "short", "lanes": ["uap", "supernatural"]},
-    "midday_longform": {"format": "longform", "lanes": ["uap", "scifi", "conspiracy", "supernatural", "tech"]},
+    # Mon-Sat: focused single-topic Short; Sunday: curated 16:9 single-mystery Long-Form
+    "midday_longform": {"format": "sunday_longform", "lanes": ["uap", "scifi", "conspiracy", "supernatural", "tech"]},
     "afternoon_short": {"format": "short", "lanes": ["conspiracy", "scifi"]},
     "evening_short": {"format": "short", "lanes": ["tech", "uap"]},
 }
@@ -219,13 +381,57 @@ BLOCKED_DOMAINS = {
     "nytimes.com", "washingtonpost.com", "thehill.com", "openai.com", "x.com",
     "twitter.com", "youtube.com", "youtu.be", "reddit.com", "facebook.com",
     "instagram.com", "tiktok.com", "pinterest.com", "news.google.com", "npr.org",
+    "msn.com", "yahoo.com", "aol.com", "ladbible.com", "dailymail.co.uk", "thesun.co.uk",
 }
 
 SKIP_URL_PATTERNS = (
     "/weather/", "/sport/", "/sports/", "/entertainment/", "/deals/", "/shopping/",
     "/buying-guides/", "/toys-lego/", "/podcasts/", "/video/", "/videos/",
     "/lifestyle/", "/crosswords/", "/reviews/", "/gift-guide", "/coupon",
+    "black-friday", "cyber-monday", "best-books", "gift-for", "stem-toys",
+    "skywatching-kit", "dollars-off", "sale-", "tv-series", "memoir-sales",
 )
+
+SKIP_TITLE_RE = re.compile(
+    r"black friday|cyber monday|gift guide|gift for|best toys|stem toys|lego|"
+    r"buying guide|\$\d+\s*off|\d+\s*dollars?\s*off|best\s+\w+\s+books|tv series|"
+    r"movie review|streaming|podcast|crossword|horoscope|celebrity|memoir|"
+    r"uber driver|marching band|final rallies|election|prime minister|parliament|"
+    r"supplier program|mentor-protege|heavy rain|thanksgiving storm",
+    re.IGNORECASE,
+)
+
+TRACKING_QUERY_KEYS = {
+    "at_medium", "at_campaign", "at_custom1", "at_custom2", "at_custom3", "at_custom4",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+    "fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ocid", "ns_mchannel", "ns_source",
+}
+
+
+def canonicalize_url(url: str) -> str:
+    """Strip RSS/analytics tracking query params (like BBC ?at_medium=RSS) that cause JS redirects."""
+    raw = (url or "").strip()
+    if not raw:
+        return raw
+    parsed = urllib.parse.urlsplit(raw)
+    if not parsed.query:
+        return raw
+    kept = [
+        (k, v)
+        for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() not in TRACKING_QUERY_KEYS
+    ]
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urllib.parse.urlencode(kept), ""))
+
+
+def is_offtopic_or_deal(url: str, title: str = "") -> bool:
+    """Reject Black Friday deals, toy gift guides, shopping lists, and unrelated politics/weather."""
+    u = (url or "").lower()
+    if any(pat in u for pat in SKIP_URL_PATTERNS):
+        return True
+    if title and SKIP_TITLE_RE.search(title):
+        return True
+    return False
 
 BOILERPLATE_RE = re.compile(
     r"cookie|subscribe|sign up|newsletter|privacy policy|privacy notice|all rights reserved|"
@@ -321,15 +527,91 @@ def slot_already_published_today(history: dict, slot_name: str, today_str: str |
     return None
 
 
-def pick_lane_and_format(slot: str | None, fmt: str | None, lane: str | None) -> tuple[str, str]:
-    day_num = date.today().toordinal()
+def pick_lane_and_format(
+    slot: str | None,
+    fmt: str | None,
+    lane: str | None,
+    ref_date: date | None = None,
+) -> tuple[str, str]:
+    today = ref_date or date.today()
+    day_num = today.toordinal()
     if slot and slot in SLOT_SCHEDULE:
         cfg = SLOT_SCHEDULE[slot]
-        chosen_fmt = fmt or cfg["format"]
+        default_fmt = cfg["format"]
+        if default_fmt == "sunday_longform":
+            # Sunday = curated single-mystery Long-Form; Mon-Sat = focused high-retention Short
+            default_fmt = "longform" if today.weekday() == 6 else "short"
+        chosen_fmt = fmt or default_fmt
         lanes = cfg["lanes"]
         chosen_lane = lane or lanes[day_num % len(lanes)]
         return chosen_fmt, chosen_lane
     return fmt or "short", lane or "uap"
+
+
+def fetch_bing_news_items(query: str, max_age_days: int | None, limit: int = 16) -> list[dict]:
+    """Query Bing News RSS for a single focused topic and unwrap canonical direct publisher URLs."""
+    items: list[dict] = []
+    today = date.today()
+    seen_urls: set[str] = set()
+    q_enc = urllib.parse.quote(query.strip())
+    feed_url = f"https://www.bing.com/news/search?q={q_enc}&format=rss"
+    try:
+        req = urllib.request.Request(feed_url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            raw = resp.read()
+        root = ET.fromstring(raw)
+        for node in root.findall(".//item")[:limit]:
+            raw_link = (node.findtext("link") or "").strip()
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(raw_link).query)
+            unwrapped = qs.get("url", [raw_link])[0]
+            link = canonicalize_url(unwrapped)
+            title = (node.findtext("title") or "").strip()
+            pub_str = (node.findtext("pubDate") or "").strip()
+            desc = re.sub(r"<[^>]+>", " ", (node.findtext("description") or "")).strip()
+            if not link.startswith("http") or link in seen_urls:
+                continue
+            dom = extract_domain(link)
+            if not dom or dom in BLOCKED_DOMAINS or is_offtopic_or_deal(link, title):
+                continue
+            iso_date = today.isoformat()
+            if pub_str:
+                try:
+                    dt = parsedate_to_datetime(pub_str)
+                    iso_date = min(dt.date(), today).isoformat()
+                except Exception:
+                    pass
+            age = (today - date.fromisoformat(iso_date)).days
+            if max_age_days is not None and (age < 0 or age > max_age_days):
+                continue
+            seen_urls.add(link)
+            items.append({
+                "publisher": dom.split(".")[0].upper(),
+                "title": title,
+                "url": link,
+                "domain": dom,
+                "date": iso_date,
+                "summary": desc[:260],
+            })
+    except Exception as exc:
+        print(f"  [BING NEWS WARN] ({query[:50]}): {exc}", flush=True)
+    return items
+
+
+def extract_rejected_capture_ids(output: str) -> list[str]:
+    """Parse rejected capture IDs from pipeline.py Stage 1/4 swarm rejection errors."""
+    return list(dict.fromkeys(re.findall(r"\b(src_\d+_[a-z0-9]+)\s*\(REJECTED:", output or "")))
+
+
+def build_fallback_pinned_comment(title: str, lane: str) -> str:
+    """Guarantee a debate-sparking comment question even if Gemini omits pinned_comment."""
+    prompts = {
+        "uap": f"What's your take on {title} — advanced aerospace tech, sensor artifact, or something still unexplained? Drop your theory below.",
+        "supernatural": f"How would you explain {title} — rare natural physics or a mystery science still hasn't cracked? Let us know below.",
+        "conspiracy": f"After seeing the official records on {title}, how much do you think is still classified? Share your thoughts below.",
+        "scifi": f"Do you think {title} will reshape deep-space exploration in our lifetime? Tell us what you think below.",
+        "tech": f"Will {title} live up to the hype over the next five years, or hit a wall? Weigh in below.",
+    }
+    return prompts.get(lane, f"What do you make of {title}? Share your take in the comments.")
 
 
 def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
@@ -344,7 +626,7 @@ def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
                 raw = resp.read()
             root = ET.fromstring(raw)
             for node in root.findall(".//item")[:14]:
-                link = (node.findtext("link") or "").strip()
+                link = canonicalize_url((node.findtext("link") or "").strip())
                 title = (node.findtext("title") or "").strip()
                 pub_str = (node.findtext("pubDate") or "").strip()
                 desc = re.sub(r"<[^>]+>", " ", (node.findtext("description") or "")).strip()
@@ -353,7 +635,7 @@ def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
                 dom = extract_domain(link)
                 if dom in BLOCKED_DOMAINS:
                     continue
-                if any(pat in link.lower() for pat in SKIP_URL_PATTERNS):
+                if is_offtopic_or_deal(link, title):
                     continue
                 iso_date = today.isoformat()
                 if pub_str:
@@ -482,11 +764,11 @@ def probe_verified_passages(
         for item in candidates:
             if len(verified) >= needed:
                 break
-            url = item["url"]
+            url = canonicalize_url(item["url"])
             dom = extract_domain(url)
             if not dom or domain_counts.get(dom, 0) >= max_per_domain or dom in BLOCKED_DOMAINS:
                 continue
-            if url in used_urls or any(pat in url.lower() for pat in SKIP_URL_PATTERNS):
+            if url in used_urls or is_offtopic_or_deal(url, item.get("title", "")):
                 continue
             ctx = browser.new_context(
                 viewport={"width": 360, "height": 640},
@@ -503,11 +785,11 @@ def probe_verified_passages(
                 title = (page.title() or "").strip()
                 if any(b in title.lower() for b in ("just a moment", "access denied", "attention required", "page not found", "404")):
                     continue
-                final_url = page.url
+                final_url = canonicalize_url(page.url)
                 final_dom = extract_domain(final_url)
                 if domain_counts.get(final_dom, 0) >= max_per_domain or final_dom in BLOCKED_DOMAINS:
                     continue
-                if final_url in used_urls:
+                if final_url in used_urls or is_offtopic_or_deal(final_url, title):
                     continue
 
                 # Extract real ISO date if present on page
@@ -823,8 +1105,15 @@ def select_library_cutouts_per_sentence(
                     kw_hits += 2.5
             subj_tokens = set(re.findall(r"[a-z0-9]+", item.get("subject", "").lower())) - {"the", "and", "of", "for"}
             kw_hits += 3.0 * len(subj_tokens & sent_tokens)
-            lane_bonus = 3.0 if lane in item.get("lanes", []) else 0.0
-            recent_penalty = -50.0 if fname in recent_cutouts else 0.0
+            in_lane = lane in item.get("lanes", [])
+            # Strongly keep cutouts aligned to the video's lane so tech/cyber icons never appear on space/mystery videos
+            if in_lane:
+                lane_bonus = 10.0
+            elif kw_hits >= 4.0:
+                lane_bonus = 0.0
+            else:
+                lane_bonus = -25.0
+            recent_penalty = -6.0 if fname in recent_cutouts else 0.0
             total = kw_hits + lane_bonus + recent_penalty
             # Deterministic tiebreak seeded by sentence so identical lanes still diversify
             tie = hashlib.sha256(f"{s_idx}:{sentences[s_idx]}:{fname}".encode("utf-8")).hexdigest()[:8]
@@ -869,6 +1158,13 @@ def pick_unique_cutout_phrase(preferred: str, sentence: str, full_script: str) -
     return " ".join(sent_words[:3])
 
 
+class _RetryableSourceFailure(Exception):
+    def __init__(self, bad_urls: list[str], original: Exception):
+        super().__init__(str(original))
+        self.bad_urls = bad_urls
+        self.original = original
+
+
 def build_production_package(
     key: str,
     video_format: str,
@@ -879,89 +1175,198 @@ def build_production_package(
 ) -> dict:
     history = load_history()
     past_titles = {p.get("title", "").lower() for p in history.get("published", [])}
-    past_urls = {u for p in history.get("published", []) for u in p.get("urls", [])}
-    # Avoid repeating cutouts used in the 6 most recently published videos
+    past_dossiers = {p.get("dossier_topic", "").lower() for p in history.get("published", []) if p.get("dossier_topic")}
+    past_urls = {canonicalize_url(u) for p in history.get("published", []) for u in p.get("urls", [])}
+    # 3-video cooldown keeps consecutive videos fresh without pushing out-of-lane tech icons onto space/mystery videos
     recent_cutouts = {
-        c for p in history.get("published", [])[-6:] for c in p.get("cutouts", [])
+        c for p in history.get("published", [])[-3:] for c in p.get("cutouts", [])
     }
     latest_longform_url = next(
         (p.get("url") for p in reversed(history.get("published", [])) if p.get("format") == "longform" and p.get("url")),
         None,
     )
 
-    # Long-Form targets 10-12 distinct verified sources (~2.5-3.5 min single-mystery deep dive);
-    # Shorts target 4 tight sources (~26-34s).
-    needed_captures = 12 if video_format == "longform" else 4
+    needed_captures = 10 if video_format == "longform" else 4
     min_captures = 8 if video_format == "longform" else 4
     max_age = None if lane in pipeline.EVERGREEN_LANES else 7
 
     print(f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} ===", flush=True)
 
-    # 1. Gather focused single-story candidate URLs
-    # For evergreen mystery/UAP/conspiracy/scifi lanes, prioritize an unused cohesive multi-source dossier first,
-    # then supplement with live RSS filtered to the same lane's core topic keywords (skipping off-topic weather/lifestyle).
+    # 1. Single-Topic Discovery (curated dossier + targeted Bing News RSS cluster — NEVER random RSS mashups)
     candidates: list[dict] = []
-    if lane in ARCHIVAL_DOSSIERS:
-        unused_dossiers = [d for d in ARCHIVAL_DOSSIERS[lane] if d["topic"].lower() not in past_titles]
-        if unused_dossiers:
-            chosen_dossier = unused_dossiers[date.today().toordinal() % len(unused_dossiers)]
-            print(f"Selected primary dossier seed: {chosen_dossier['topic']}", flush=True)
-            for pub, u, dt in chosen_dossier["urls"]:
-                if u not in past_urls:
-                    candidates.append({"publisher": pub, "title": chosen_dossier["topic"], "url": u, "date": dt, "summary": chosen_dossier["topic"]})
+    chosen_dossier_topic: str | None = None
+    seen_cand_urls: set[str] = set()
 
-    rss_items = [c for c in fetch_rss_items(lane, max_age_days=max_age) if c["url"] not in past_urls and "/weather/" not in c["url"] and "/sport/" not in c["url"]]
-    if rss_items:
-        # Use Gemini to rank the most on-topic, cohesive RSS articles for this lane
-        cohesion_rule = (
-            "For a LONG-FORM single-mystery documentary, select articles that ALL investigate ONE single mystery, mission, or frontier breakthrough (never mix 3 unrelated stories)."
-            if video_format == "longform"
-            else "Select the tightest cluster of articles covering ONE single compelling mystery or frontier breakthrough."
+    def _add_candidate(item: dict) -> None:
+        u = canonicalize_url(item.get("url", ""))
+        if not u or u in past_urls or u in seen_cand_urls:
+            return
+        dom = extract_domain(u)
+        if not dom or dom in BLOCKED_DOMAINS or is_offtopic_or_deal(u, item.get("title", "")):
+            return
+        seen_cand_urls.add(u)
+        candidates.append({**item, "url": u, "domain": dom})
+
+    if lane in ARCHIVAL_DOSSIERS and ARCHIVAL_DOSSIERS[lane]:
+        eligible_dossiers = []
+        for d in ARCHIVAL_DOSSIERS[lane]:
+            if d["topic"].lower() in past_dossiers or d["topic"].lower() in past_titles:
+                continue
+            unused_urls = [u for _, u, _ in d["urls"] if canonicalize_url(u) not in past_urls]
+            if len(unused_urls) >= 2:
+                eligible_dossiers.append((d, unused_urls))
+        if eligible_dossiers:
+            chosen_dossier, _ = eligible_dossiers[date.today().toordinal() % len(eligible_dossiers)]
+            chosen_dossier_topic = chosen_dossier["topic"]
+            print(f"Selected single-mystery dossier: {chosen_dossier_topic}", flush=True)
+            for pub, u, dt in chosen_dossier["urls"]:
+                _add_candidate({
+                    "publisher": pub,
+                    "title": chosen_dossier_topic,
+                    "url": u,
+                    "date": dt,
+                    "summary": chosen_dossier_topic,
+                })
+            if chosen_dossier.get("search_query"):
+                for item in fetch_bing_news_items(chosen_dossier["search_query"], max_age_days=None, limit=18):
+                    _add_candidate(item)
+
+    rss_items = [
+        c for c in fetch_rss_items(lane, max_age_days=max_age)
+        if c["url"] not in past_urls and not is_offtopic_or_deal(c["url"], c.get("title", ""))
+    ]
+    if not chosen_dossier_topic and rss_items:
+        focus_prompt = (
+            f"Pick the SINGLE most compelling `{lane}` story below (UFOs/UAPs, unexplained cosmic/scientific mysteries, declassified archives, frontier AI/quantum/energy tech, or real space/sci-fi missions — NEVER shopping deals, gift guides, toys, weather, sports, or local crime). "
+            f"Return JSON {{\"primary_index\": 0, \"story_topic\": \"short topic name\", \"search_queries\": [\"focused 4-6 word news search query\", \"alternate 4-6 word query\"]}}:\n"
+            + json.dumps([{"i": i, "title": r["title"], "domain": r["domain"]} for i, r in enumerate(rss_items[:25])])
         )
         try:
-            ranked = gemini_text_json(
-                key,
-                f"Pick up to 14 most compelling `{lane}` articles (UFOs/UAPs, supernatural mysteries, declassified archives, frontier technology, or sci-fi/space science — NEVER weather/sports/celebrity fluff). {cohesion_rule} Return JSON {{\"indices\": [0, ...]}}:\n"
-                + json.dumps([{"i": i, "title": r["title"], "domain": r["domain"]} for i, r in enumerate(rss_items[:30])]),
-                temperature=0.1,
-            )
-            idxs = [int(i) for i in ranked.get("indices", []) if isinstance(i, int) and 0 <= i < len(rss_items)]
-            ordered_rss = [rss_items[i] for i in idxs] + [r for i, r in enumerate(rss_items) if i not in idxs]
-        except Exception:
-            ordered_rss = rss_items
-        candidates.extend(ordered_rss)
+            pick = gemini_text_json(key, focus_prompt, temperature=0.1)
+            p_idx = int(pick.get("primary_index", 0))
+            if not (0 <= p_idx < len(rss_items)):
+                p_idx = 0
+            primary_item = rss_items[p_idx]
+            chosen_dossier_topic = str(pick.get("story_topic") or primary_item["title"]).strip()[:120]
+            print(f"Selected single breaking story: {chosen_dossier_topic}", flush=True)
+            _add_candidate(primary_item)
+            queries = [str(q).strip() for q in (pick.get("search_queries") or []) if str(q).strip()][:2]
+            if not queries:
+                queries = [" ".join(re.findall(r"[A-Za-z0-9]+", primary_item["title"])[:6])]
+            for q in queries:
+                for item in fetch_bing_news_items(q, max_age_days=max_age, limit=14):
+                    _add_candidate(item)
+            primary_tokens = {
+                t for t in re.findall(r"[a-z0-9]{4,}", primary_item["title"].lower())
+                if t not in {"that", "this", "with", "from", "have", "about", "after", "could", "what", "when", "into", "over", "their", "says", "scientists", "study"}
+            }
+            for item in rss_items:
+                t_tokens = set(re.findall(r"[a-z0-9]{4,}", item["title"].lower()))
+                if len(primary_tokens & t_tokens) >= 2:
+                    _add_candidate(item)
+        except Exception as exc:
+            print(f"  [SINGLE-TOPIC FALLBACK WARN] {exc}", flush=True)
+            for item in rss_items[:12]:
+                _add_candidate(item)
 
-    # Blend related science/tech feeds if a longform needs deep multi-source coverage
-    if len(candidates) < needed_captures + 10:
-        for extra_lane in ("uap", "scifi", "supernatural", "tech"):
-            if extra_lane != lane:
-                candidates.extend(
-                    c for c in fetch_rss_items(extra_lane, max_age_days=max_age)
-                    if c["url"] not in past_urls and not any(pat in c["url"].lower() for pat in SKIP_URL_PATTERNS)
-                )
+    fallback_candidates: list[dict] = []
+    for item in rss_items:
+        u = canonicalize_url(item["url"])
+        if u not in seen_cand_urls and u not in past_urls and not is_offtopic_or_deal(u, item.get("title", "")):
+            fallback_candidates.append({**item, "url": u})
 
     max_per_dom = 3 if video_format == "longform" else 1
-    # pipeline.py check_capture_urls strictly requires 1 capture per unique URL
-    max_per_url = 1
-    print(f"Probing live candidates to verify up to {needed_captures} unique-URL live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
-    verified = probe_verified_passages(
-        candidates[:65],
-        needed=needed_captures,
+    probe_target = needed_captures + 4
+    print(f"Probing single-topic candidates to verify up to {probe_target} live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
+    verified_pool = probe_verified_passages(
+        candidates[:45],
+        needed=probe_target,
         lane=lane,
         max_per_domain=max_per_dom,
-        max_per_url=max_per_url,
+        max_per_url=1,
     )
-    if len(verified) < min_captures:
-        # Second pass: allow up to 5 distinct URLs per domain (still strictly 1 capture per URL)
-        verified = probe_verified_passages(
-            candidates[:90],
-            needed=needed_captures,
+    if len(verified_pool) < min_captures:
+        verified_pool = probe_verified_passages(
+            candidates[:60],
+            needed=probe_target,
             lane=lane,
-            max_per_domain=5,
+            max_per_domain=4,
             max_per_url=1,
         )
-    if len(verified) < min_captures:
-        raise RuntimeError(f"Only verified {len(verified)}/{min_captures} live passages.")
+    if len(verified_pool) < min_captures and fallback_candidates:
+        verified_pool = probe_verified_passages(
+            (candidates + fallback_candidates)[:75],
+            needed=probe_target,
+            lane=lane,
+            max_per_domain=max(max_per_dom, 3),
+            max_per_url=1,
+        )
+    if len(verified_pool) < min_captures:
+        raise RuntimeError(f"Only verified {len(verified_pool)}/{min_captures} live passages.")
+
+    # Self-healing production loop: auto-drop flaky URLs rejected by verify/captures and swap in backups
+    rejected_urls: set[str] = set()
+    last_exc: Exception | None = None
+    for attempt in range(1, 4):
+        available = [v for v in verified_pool if v["url"] not in rejected_urls]
+        if len(available) < min_captures:
+            raise RuntimeError(
+                f"Attempt {attempt}: only {len(available)}/{min_captures} surviving passages after dropping {len(rejected_urls)} flaky URLs."
+            )
+        active = [
+            {
+                **v,
+                "capture_id": f"src_{idx_v+1:02d}_{re.sub(r'[^a-z0-9]', '', v['domain'].split('.')[0])[:12]}",
+            }
+            for idx_v, v in enumerate(available[:needed_captures])
+        ]
+        try:
+            return _execute_authored_attempt(
+                key=key,
+                video_format=video_format,
+                lane=lane,
+                slot=slot,
+                privacy=privacy,
+                verified=active,
+                history=history,
+                past_titles=past_titles,
+                recent_cutouts=recent_cutouts,
+                latest_longform_url=latest_longform_url,
+                chosen_dossier_topic=chosen_dossier_topic,
+                thumbnail_override=thumbnail_override,
+                attempt=attempt,
+            )
+        except _RetryableSourceFailure as retry_err:
+            last_exc = retry_err.original
+            for u in retry_err.bad_urls:
+                rejected_urls.add(u)
+            if attempt < 3:
+                print(
+                    f"[AUTO-SWAP] Attempt {attempt} dropped {len(retry_err.bad_urls)} flaky source(s); retrying with backup pool...",
+                    flush=True,
+                )
+                continue
+            raise retry_err.original
+    assert last_exc is not None
+    raise last_exc
+
+
+def _execute_authored_attempt(
+    *,
+    key: str,
+    video_format: str,
+    lane: str,
+    slot: str,
+    privacy: str,
+    verified: list[dict],
+    history: dict,
+    past_titles: set[str],
+    recent_cutouts: set[str],
+    latest_longform_url: str | None,
+    chosen_dossier_topic: str | None,
+    thumbnail_override: Path | None,
+    attempt: int,
+) -> dict:
     # Shorts get 1 unique cutout per body sentence (shots 1..3); Long-Form gets up to 10 unique cutouts (pipeline cap)
     shot_indices = (
         [1, 2, 3]
@@ -1044,6 +1449,7 @@ JSON SCHEMA:
   "upload": {{
     "title": "string",
     "description": "string",
+    "pinned_comment": "string",
     "tags": ["string"],
     "hashtags": ["#Tag1", "#2moroBrief"]
   }}
@@ -1070,7 +1476,8 @@ JSON SCHEMA:
     today_str = date.today().isoformat()
     slug_base = re.sub(r"[^a-z0-9-]+", "-", str(plan.get("slug") or f"{lane}-dossier").lower()).strip("-")[:42]
     suffix = "-longform" if video_format == "longform" and not slug_base.endswith("longform") else ""
-    run_name = f"{today_str}_{slug_base}{suffix}"
+    retry_tag = f"-r{attempt}" if attempt > 1 else ""
+    run_name = f"{today_str}_{slug_base}{suffix}{retry_tag}"
     run_dir = ROOT / "runs" / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
     cutouts_dir = run_dir / "cutouts"
@@ -1236,6 +1643,8 @@ JSON SCHEMA:
             clean_title = clean_title[: max(20, 98 - tag_reserve)].rstrip(" ,.-:")
     desc_text = re.sub(r"[<>]", "", str(up.get("description") or brief["title"]).strip())
     pinned_q = re.sub(r"[<>]", "", str(up.get("pinned_comment") or "").strip())
+    if not pinned_q:
+        pinned_q = build_fallback_pinned_comment(clean_title, lane)
     if pinned_q and pinned_q not in desc_text:
         desc_text = f"{desc_text}\n\n{pinned_q}"
     if video_format == "short" and latest_longform_url and latest_longform_url not in desc_text:
@@ -1245,15 +1654,47 @@ JSON SCHEMA:
         "description": desc_text,
         "tags": [str(t).strip() for t in (up.get("tags") or [lane, "2moroBrief", "declassified", "mystery"]) if str(t).strip()][:12],
         "hashtags": hashtags,
+        "pinned_comment": pinned_q,
     }
-    if pinned_q:
-        upload_meta["pinned_comment"] = pinned_q
     (run_dir / "upload.json").write_text(json.dumps(upload_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # 6. Execute Official Pipeline: verify -> run
+    # 6. Execute Official Pipeline: verify -> run (auto-swap flaky URLs on capture/verify rejection)
     py = sys.executable
-    subprocess.run([py, str(ROOT / "pipeline.py"), "verify", "--brief", str(brief_path)], check=True)
-    subprocess.run([py, str(ROOT / "pipeline.py"), "run", "--brief", str(brief_path), "--run-dir", str(run_dir)], check=True)
+    ver_proc = subprocess.run(
+        [py, str(ROOT / "pipeline.py"), "verify", "--brief", str(brief_path)],
+        capture_output=True,
+        text=True,
+    )
+    if ver_proc.stdout:
+        print(ver_proc.stdout, end="", flush=True)
+    if ver_proc.stderr:
+        print(ver_proc.stderr, end="", flush=True)
+    if ver_proc.returncode != 0:
+        err = subprocess.CalledProcessError(ver_proc.returncode, ver_proc.args)
+        failed_nums = [int(m) for m in re.findall(r'"source"\s*:\s*(\d+)', (ver_proc.stdout or "") + "\n" + (ver_proc.stderr or ""))]
+        bad_urls = [verified[n - 1]["url"] for n in failed_nums if 1 <= n <= len(verified)]
+        if bad_urls:
+            raise _RetryableSourceFailure(bad_urls, err)
+        raise err
+
+    run_proc = subprocess.run(
+        [py, str(ROOT / "pipeline.py"), "run", "--brief", str(brief_path), "--run-dir", str(run_dir)],
+        capture_output=True,
+        text=True,
+    )
+    if run_proc.stdout:
+        print(run_proc.stdout, end="", flush=True)
+    if run_proc.stderr:
+        print(run_proc.stderr, end="", flush=True)
+    if run_proc.returncode != 0:
+        err = subprocess.CalledProcessError(run_proc.returncode, run_proc.args)
+        combined = (run_proc.stdout or "") + "\n" + (run_proc.stderr or "")
+        bad_ids = extract_rejected_capture_ids(combined)
+        id_to_url = {v["capture_id"]: v["url"] for v in verified}
+        bad_urls = [id_to_url[cid] for cid in bad_ids if cid in id_to_url]
+        if bad_urls:
+            raise _RetryableSourceFailure(bad_urls, err)
+        raise err
 
     # 7. Complete Automated Technical Audit + Artifact-Bound Review Record
     validate_technical(run_dir)
@@ -1304,6 +1745,7 @@ JSON SCHEMA:
         "slot": slot,
         "format": video_format,
         "lane": lane,
+        "dossier_topic": chosen_dossier_topic or "",
         "slug": run_dir.name,
         "title": upload_meta["title"],
         "video_id": upload_result.get("video_id"),

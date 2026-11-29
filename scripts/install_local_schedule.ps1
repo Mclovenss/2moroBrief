@@ -27,7 +27,7 @@ $TaskPath = "\2moroBrief\"
 
 $Slots = @(
     @{ Name = "2moroBrief_01_MorningShort";   Slot = "morning_short";   Time = "07:00"; Desc = "7:00 AM daily Short (uap / supernatural)" },
-    @{ Name = "2moroBrief_02_MiddayLongform"; Slot = "midday_longform"; Time = "11:00"; Desc = "11:00 AM daily Long-Form 16:9 (all 5 lanes)" },
+    @{ Name = "2moroBrief_02_MiddayLongform"; Slot = "midday_longform"; Time = "11:00"; Desc = "11:00 AM daily Short (Mon-Sat) / Long-Form 16:9 (Sunday)" },
     @{ Name = "2moroBrief_03_AfternoonShort"; Slot = "afternoon_short"; Time = "15:00"; Desc = "3:00 PM daily Short (conspiracy / scifi)" },
     @{ Name = "2moroBrief_04_EveningShort";   Slot = "evening_short";   Time = "19:00"; Desc = "7:00 PM daily Short (tech / uap)" }
 )
