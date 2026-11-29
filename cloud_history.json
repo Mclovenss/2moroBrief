@@ -318,6 +318,28 @@
         "radar_scope_screen.png",
         "stealth_recon_jet.png"
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "morning_short",
+      "format": "short",
+      "lane": "supernatural",
+      "slug": "2026-11-29_asteroid-crater-red-dwarf-enigma",
+      "title": "Unexplained Cosmic Anomalies & Explosive Military Reports",
+      "video_id": "bt3TrbWla3Y",
+      "url": "https://youtube.com/watch?v=bt3TrbWla3Y",
+      "privacy": "public",
+      "urls": [
+        "https://www.livescience.com/space/asteroids/nasa-flattened-half-of-asteroid-dimorphos-and-left-a-big-surprise-in-space-long-awaited-images-reveal-space-photo-of-the-week",
+        "https://www.smithsonianmag.com/smart-news/astronomers-accidentally-find-a-rare-triple-star-system-that-they-say-shouldnt-exist-its-located-just-28-light-years-from-earth-180989936/",
+        "https://www.theguardian.com/science/2026/nov/29/europe-continents-first-human-space-programme-esa-nasa",
+        "https://www.bbc.co.uk/news/articles/cm5y1kk1zgk2o?at_medium=RSS&at_campaign=rss"
+      ],
+      "cutouts": [
+        "server_blade.png",
+        "quantum_chandelier.png",
+        "linux_shield.png"
+      ]
     }
   ]
 }
