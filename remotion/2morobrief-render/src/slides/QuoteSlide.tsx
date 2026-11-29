@@ -1,4 +1,6 @@
+import {useContext} from "react";
 import {AbsoluteFill, useVideoConfig} from "remotion";
+import {CutoutLayoutContext} from "../components/Cutout";
 import {Backdrop} from "../components/Backdrop";
 import {CameraMove, oppositeMove, useCardTilt, useEnter, useRackFocus, useShotProgress} from "../motion";
 
@@ -16,19 +18,20 @@ export const QuoteSlide: React.FC<QuoteSlideProps> = ({
 }) => {
   const {width, height} = useVideoConfig();
   const landscape = width > height;
+  const hasCutout = useContext(CutoutLayoutContext);
   const enter = useEnter(0);
   const rackBlur = useRackFocus(8, 7.0);
   const t = useShotProgress();
   const tilt = useCardTilt(t, move);
-  const baseFont = quote.length < 100 ? 60 : quote.length < 180 ? 50 : quote.length < 280 ? 42 : 36;
-  const fontSize = landscape ? Math.min(50, baseFont) : baseFont;
+  const baseFont = quote.length < 100 ? (hasCutout ? 50 : 60) : quote.length < 180 ? (hasCutout ? 42 : 50) : quote.length < 280 ? 38 : 34;
+  const fontSize = landscape ? Math.min(48, baseFont) : baseFont;
   return <AbsoluteFill style={{overflow: "hidden"}}>
     <Backdrop captureId={backgroundCaptureId} move={oppositeMove(move)} />
     <div style={{position: "absolute",
-      top: landscape ? 96 : 250,
-      height: landscape ? 780 : 1030,
-      left: landscape ? 140 : 52,
-      right: landscape ? 140 : 88,
+      top: landscape ? 92 : (hasCutout ? 496 : 250),
+      bottom: landscape ? 204 : (hasCutout ? 604 : 640),
+      left: landscape ? (hasCutout ? 72 : 140) : 52,
+      width: landscape ? (hasCutout ? 1300 : width - 280) : (width - 104),
       display: "flex", alignItems: "center", perspective: 1400}}>
       <div style={{
         position: "relative",

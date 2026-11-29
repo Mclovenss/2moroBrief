@@ -614,6 +614,169 @@ def build_fallback_pinned_comment(title: str, lane: str) -> str:
     return prompts.get(lane, f"What do you make of {title}? Share your take in the comments.")
 
 
+STAT_UNIT_RE = re.compile(
+    r"(?<![\d.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*"
+    r"(%|percent|minutes?|hours?|days?|weeks?|months?|years?|decades?|"
+    r"million|billion|trillion|thousand|miles?|feet|foot|meters?|km|kilometers?|"
+    r"light[- ]years?|qubits?|gigawatts?|megawatts?|degrees?|mach)\b",
+    re.IGNORECASE,
+)
+
+
+def detect_verified_stat(excerpt: str, claim: str) -> dict | None:
+    """Extract a striking numeric stat present verbatim in `excerpt` (guaranteed to pass source_grounding)."""
+    clean_excerpt = (excerpt or "").strip()
+    if not clean_excerpt:
+        return None
+    for match in STAT_UNIT_RE.finditer(clean_excerpt):
+        raw_num = match.group(1)
+        unit = match.group(2).strip()
+        num_str = raw_num.replace(",", "")
+        try:
+            num_val = float(num_str) if "." in num_str else int(num_str)
+        except ValueError:
+            continue
+        if num_val <= 1:
+            continue
+        # Skip bare calendar years like "2026" unless paired with a real duration unit
+        if isinstance(num_val, int) and 1900 <= num_val <= 2099 and unit.lower() not in {"%", "percent", "miles", "feet", "km", "meters", "years", "light-years", "light years", "qubits", "minutes", "hours"}:
+            continue
+        norm_unit = "%" if unit.lower() in {"%", "percent"} else unit.lower()
+        # Verify exact source_grounding numeric boundary regex against excerpt
+        pat = r"(?<![\d.])" + re.escape(num_str) + r"(?![\d.])"
+        if not re.search(pat, clean_excerpt.replace(",", "")):
+            continue
+        caption_src = (claim or clean_excerpt).strip()
+        # Build a concise, punchy caption (<= 78 chars)
+        caption = caption_src if len(caption_src) <= 78 else caption_src[:75].rsplit(" ", 1)[0].rstrip(" ,.;:") + "."
+        return {
+            "statValue": num_val,
+            "statSuffix": norm_unit,
+            "statCaption": caption,
+            "numStr": num_str,
+        }
+    return None
+
+
+def detect_verified_quote(excerpt: str, publisher: str) -> dict | None:
+    """Extract a clean verbatim quoted line from `excerpt` (guaranteed substring of live body)."""
+    clean_excerpt = (excerpt or "").strip()
+    if not clean_excerpt:
+        return None
+    for pat in (r'“([^”]{24,125})”', r'"([^"]{24,125})"'):
+        m = re.search(pat, clean_excerpt)
+        if m:
+            q = " ".join(m.group(1).split()).strip()
+            if len(q) >= 24 and not BOILERPLATE_RE.search(q):
+                return {
+                    "quoteText": q,
+                    "quoteAttribution": publisher.upper()[:42],
+                }
+    return None
+
+
+def apply_dynamic_slide_types(
+    shots: list[dict],
+    sources: list[dict],
+    video_format: str,
+) -> tuple[list[dict], list[dict]]:
+    """Upgrade selected mid-video shots to verified `stat` or `quote` broadsheet cards for visual variety.
+
+    - Beat 0 ALWAYS stays `evidence` (signature opening broadsheet headline).
+    - Shorts get at most 1 non-evidence pattern interrupt (1 `stat` OR 1 `quote` on Beat 1 or 2).
+    - Long-Form gets up to 2 `stat` + 1 `quote` evenly spaced (never adjacent).
+    - Ensures `source["claim"]` contains the exact numeric string so tools.source_grounding passes 100%.
+    """
+    max_stats = 2 if video_format == "longform" else 1
+    max_quotes = 1
+    max_total = 3 if video_format == "longform" else 1
+    stat_count = 0
+    quote_count = 0
+    last_upgraded_idx = -2
+
+    out_shots = [dict(s) for s in shots]
+    out_sources = [dict(s) for s in sources]
+
+    for i in range(1, len(out_shots)):
+        if stat_count + quote_count >= max_total:
+            break
+        if i - last_upgraded_idx < 2:
+            continue
+        # Don't convert the final closing beat of a Short so the outro leads cleanly from evidence
+        if video_format == "short" and i == len(out_shots) - 1:
+            continue
+
+        src = out_sources[i]
+        excerpt = src.get("excerpt", "")
+        claim = src.get("claim", "")
+
+        if stat_count < max_stats:
+            stat = detect_verified_stat(excerpt, claim)
+            if stat:
+                pat = r"(?<![\d.])" + re.escape(stat["numStr"]) + r"(?![\d.])"
+                if not re.search(pat, claim.replace(",", "")):
+                    suffix_label = f"{stat['numStr']}%" if stat["statSuffix"] == "%" else f"{stat['numStr']} {stat['statSuffix']}"
+                    src["claim"] = f"{claim.rstrip('.')} ({suffix_label})."
+                out_shots[i].update({
+                    "type": "stat",
+                    "source_url": src["url"],
+                    "statValue": stat["statValue"],
+                    "statSuffix": stat["statSuffix"],
+                    "statCaption": stat["statCaption"],
+                })
+                stat_count += 1
+                last_upgraded_idx = i
+                continue
+
+        if quote_count < max_quotes:
+            q = detect_verified_quote(excerpt, src.get("publisher", "PRIMARY SOURCE"))
+            if q:
+                out_shots[i].update({
+                    "type": "quote",
+                    "source_url": src["url"],
+                    "quoteText": q["quoteText"],
+                    "quoteAttribution": q["quoteAttribution"],
+                })
+                quote_count += 1
+                last_upgraded_idx = i
+    return out_shots, out_sources
+
+
+def inject_longform_chapters(run_dir: Path, upload_meta: dict) -> dict:
+    """Compute exact YouTube chapter timestamps from shot_timing.json and append to Long-Form description."""
+    timing_path = run_dir / "shot_timing.json"
+    if not timing_path.is_file():
+        return upload_meta
+    try:
+        st = json.loads(timing_path.read_text(encoding="utf-8"))
+    except Exception:
+        return upload_meta
+
+    t = 0.0
+    ch_lines: list[str] = []
+    seen: set[str] = set()
+    for row in st:
+        ch = (row.get("chapter") or "").strip()
+        if ch and ch not in seen:
+            seen.add(ch)
+            # Clean leading "01 · " prefix for crisp YouTube chapter titles
+            label = re.sub(r"^\d+\s*[·•:\-]\s*", "", ch).strip() or ch
+            sec = 0 if not ch_lines else int(round(t))
+            mm, ss = divmod(sec, 60)
+            ch_lines.append(f"{mm}:{ss:02d} {label}")
+        t += float(row.get("duration", 0.0))
+
+    if len(ch_lines) < 2:
+        return upload_meta
+    desc = upload_meta.get("description", "")
+    if "Chapters:\n" in desc:
+        return upload_meta
+    updated = dict(upload_meta)
+    updated["description"] = desc.rstrip() + "\n\nChapters:\n" + "\n".join(ch_lines)
+    (run_dir / "upload.json").write_text(json.dumps(updated, indent=2, ensure_ascii=False), encoding="utf-8")
+    return updated
+
+
 def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
     """Fetch real direct-publisher articles from RSS feeds."""
     items: list[dict] = []
@@ -938,6 +1101,7 @@ def compose_fallback_thumbnail(
     cutout_png: Path,
     video_format: str,
     lane: str,
+    evidence_png: Path | None = None,
 ) -> None:
     """Compose a broadcast-grade high-CTR orbital-dossier JPEG thumbnail inside safe margins."""
     from tools.thumbnail_composer import compose_broadcast_thumbnail
@@ -948,6 +1112,7 @@ def compose_fallback_thumbnail(
         cutout_png=cutout_png,
         video_format=video_format,
         lane=lane,
+        evidence_png=evidence_png,
     )
 
 
@@ -1493,6 +1658,7 @@ JSON SCHEMA:
     thumb_dst = run_dir / "thumbnail.jpg"
     ar = "16:9" if video_format == "longform" else "9:16"
     tw, th = (1920, 1080) if video_format == "longform" else (1080, 1920)
+    used_broadcast_fallback_thumb = False
     if thumbnail_override and thumbnail_override.is_file():
         with Image.open(thumbnail_override) as im:
             im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
@@ -1510,6 +1676,7 @@ JSON SCHEMA:
             with Image.open(io.BytesIO(ai_thumb)) as im:
                 im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
         else:
+            used_broadcast_fallback_thumb = True
             compose_fallback_thumbnail(
                 thumb_dst,
                 thumb_lines,
@@ -1518,9 +1685,19 @@ JSON SCHEMA:
                 lane,
             )
 
-    # 5. Write brief.json & upload.json
+    # 5. Write brief.json & upload.json (with dynamic verified stat/quote slides + guaranteed pinned_comment)
     assigned_agents = assign_agents_by_domain(verified)
-    shots = []
+    raw_sources = [
+        {
+            "claim": beat.get("claim") or beat["spoken_sentence"],
+            "publisher": v["publisher"],
+            "url": v["url"],
+            "date": v["date"],
+            "excerpt": v["target_text"],
+        }
+        for beat, v in zip(beats, verified)
+    ]
+    raw_shots = []
     for i, (beat, v) in enumerate(zip(beats, verified)):
         shot = {
             "type": "evidence",
@@ -1534,7 +1711,9 @@ JSON SCHEMA:
             shot["headline"] = plan["headline_shot1"]
         if video_format == "longform" and beat.get("chapter"):
             shot["chapter"] = beat["chapter"]
-        shots.append(shot)
+        raw_shots.append(shot)
+
+    shots, sources = apply_dynamic_slide_types(raw_shots, raw_sources, video_format)
 
     brief = {
         "slug": f"{slug_base}-{today_str.replace('-', '')}",
@@ -1543,16 +1722,7 @@ JSON SCHEMA:
         "title": plan.get("title") or f"{lane.upper()} Dossier",
         "shotTiming": "sentences",
         "musicMood": plan.get("musicMood") or "investigative",
-        "sources": [
-            {
-                "claim": beat.get("claim") or beat["spoken_sentence"],
-                "publisher": v["publisher"],
-                "url": v["url"],
-                "date": v["date"],
-                "excerpt": v["target_text"],
-            }
-            for beat, v in zip(beats, verified)
-        ],
+        "sources": sources,
         "captures": [
             {
                 "id": v["capture_id"],
@@ -1633,6 +1803,21 @@ JSON SCHEMA:
         if bad_urls:
             raise _RetryableSourceFailure(bad_urls, err)
         raise err
+
+    # 6b. Enrich automated thumbnail with live captured broadsheet collage + inject Long-Form YouTube chapters
+    if used_broadcast_fallback_thumb:
+        first_cap_png = run_dir / "captures" / f"{verified[0]['capture_id']}.png"
+        if first_cap_png.is_file():
+            compose_fallback_thumbnail(
+                thumb_dst,
+                thumb_lines,
+                cutouts_dir / brief_cutouts[0]["file"],
+                video_format,
+                lane,
+                evidence_png=first_cap_png,
+            )
+    if video_format == "longform":
+        upload_meta = inject_longform_chapters(run_dir, upload_meta)
 
     # 7. Complete Automated Technical Audit + Artifact-Bound Review Record
     validate_technical(run_dir)

@@ -2,10 +2,14 @@ from datetime import date
 import unittest
 
 from scripts.cloud_autopilot import (
+    apply_dynamic_slide_types,
     assign_agents_by_domain,
     build_fallback_pinned_comment,
     canonicalize_url,
+    detect_verified_quote,
+    detect_verified_stat,
     extract_rejected_capture_ids,
+    inject_longform_chapters,
     is_clean_editorial_excerpt,
     is_offtopic_or_deal,
     pick_lane_and_format,
@@ -155,8 +159,65 @@ class LocalAutopilotGuardTests(unittest.TestCase):
             sample_cutout = root / "library" / "cutouts" / "antikythera_gears.png"
             compose_broadcast_thumbnail(s_out, ["ANCIENT GREEK", "COMPUTER MYSTERY"], sample_cutout, "short", "supernatural")
             compose_broadcast_thumbnail(l_out, ["PROJECT AZORIAN", "DEEP SEA FILES"], sample_cutout, "longform", "conspiracy")
-            self.assertEqual(Image.open(s_out).size, (1080, 1920))
-            self.assertEqual(Image.open(l_out).size, (1920, 1080))
+            with Image.open(s_out) as im_s, Image.open(l_out) as im_l:
+                self.assertEqual(im_s.size, (1080, 1920))
+                self.assertEqual(im_l.size, (1920, 1080))
+
+    def test_dynamic_verified_stat_and_quote_slides_and_chapters(self):
+        import json
+        from pathlib import Path
+        import tempfile
+
+        stat = detect_verified_stat(
+            "Hackers used autonomous AI agents to breach the zero-day flaw in just 11 minutes.",
+            "Autonomous agents breached the flaw in eleven minutes.",
+        )
+        self.assertIsNotNone(stat)
+        self.assertEqual(stat["statValue"], 11)
+        self.assertEqual(stat["statSuffix"], "minutes")
+
+        quote = detect_verified_quote(
+            'Lead researcher stated "this autonomous exploit framework cuts intrusion time from days to minutes" in the report.',
+            "Ars Technica",
+        )
+        self.assertIsNotNone(quote)
+        self.assertIn("cuts intrusion time", quote["quoteText"])
+
+        raw_shots = [
+            {"type": "evidence", "capture_id": "src_01", "sourceLabel": "ARS", "duration": 6.5},
+            {"type": "evidence", "capture_id": "src_02", "sourceLabel": "IBT", "duration": 6.5},
+            {"type": "evidence", "capture_id": "src_03", "sourceLabel": "TNW", "duration": 6.5},
+            {"type": "evidence", "capture_id": "src_04", "sourceLabel": "HNS", "duration": 6.5},
+        ]
+        raw_sources = [
+            {"url": "https://a.com/1", "publisher": "Ars", "claim": "Opening claim.", "excerpt": "AI frameworks are evolving rapidly across networks."},
+            {"url": "https://b.com/2", "publisher": "IBT", "claim": "Agents breached the flaw in eleven minutes.", "excerpt": "Threat actors exploited the zero-day flaw in 11 minutes across servers."},
+            {"url": "https://c.com/3", "publisher": "TNW", "claim": "Security teams warned of automated tools.", "excerpt": 'Analysts warned "this autonomous exploit framework changes everything for defenders" today.'},
+            {"url": "https://d.com/4", "publisher": "HNS", "claim": "Defenders must patch faster.", "excerpt": "Organizations need continuous automated patching."},
+        ]
+        shots_s, sources_s = apply_dynamic_slide_types(raw_shots, raw_sources, "short")
+        self.assertEqual(shots_s[0]["type"], "evidence")
+        self.assertEqual(shots_s[1]["type"], "stat")
+        self.assertEqual(shots_s[1]["statValue"], 11)
+        self.assertIn("11 minutes", sources_s[1]["claim"])
+        # Shorts cap at 1 non-evidence pattern interrupt
+        self.assertEqual(sum(1 for s in shots_s if s["type"] != "evidence"), 1)
+
+        shots_l, _ = apply_dynamic_slide_types(raw_shots, raw_sources, "longform")
+        self.assertEqual(shots_l[1]["type"], "stat")
+        # Beat 2 is adjacent to Beat 1 so skipped; non-adjacent rule respected
+        self.assertEqual(shots_l[2]["type"], "evidence")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rd = Path(tmp)
+            (rd / "shot_timing.json").write_text(json.dumps([
+                {"duration": 10.0, "chapter": "01 · Opening Breach"},
+                {"duration": 35.0, "chapter": "01 · Opening Breach"},
+                {"duration": 40.0, "chapter": "02 · Autonomous Exploit"},
+                {"duration": 30.0, "chapter": "03 · Global Defense"},
+            ]), encoding="utf-8")
+            up = inject_longform_chapters(rd, {"title": "Test", "description": "Summary text."})
+            self.assertIn("Chapters:\n0:00 Opening Breach\n0:45 Autonomous Exploit\n1:25 Global Defense", up["description"])
 
 
 if __name__ == "__main__":
