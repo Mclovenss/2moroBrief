@@ -17,6 +17,7 @@ remotion/2morobrief-render/.production.lock
 .remotion/
 
 # Generated run artifacts, backups, and legacy scratch media
+analytics_insights.json
 logs/
 runs/
 backups/

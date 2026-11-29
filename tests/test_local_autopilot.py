@@ -133,6 +133,31 @@ class LocalAutopilotGuardTests(unittest.TestCase):
         self.assertIn("Project Azorian", q)
         self.assertIn("?", q)
 
+    def test_broadcast_thumbnail_composer_renders_both_formats_and_catalog_valid(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from PIL import Image
+        from tools.cutout_assets import validate_asset_file
+        from tools.thumbnail_composer import compose_broadcast_thumbnail
+
+        root = Path(__file__).resolve().parent.parent
+        catalog = json.loads((root / "library" / "cutouts" / "catalog.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(catalog), 39)
+        for item in catalog:
+            p = root / "library" / "cutouts" / item["file"]
+            self.assertTrue(p.is_file(), f"Missing cutout file: {p}")
+            validate_asset_file(p)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            s_out = Path(tmp) / "short.jpg"
+            l_out = Path(tmp) / "long.jpg"
+            sample_cutout = root / "library" / "cutouts" / "antikythera_gears.png"
+            compose_broadcast_thumbnail(s_out, ["ANCIENT GREEK", "COMPUTER MYSTERY"], sample_cutout, "short", "supernatural")
+            compose_broadcast_thumbnail(l_out, ["PROJECT AZORIAN", "DEEP SEA FILES"], sample_cutout, "longform", "conspiracy")
+            self.assertEqual(Image.open(s_out).size, (1080, 1920))
+            self.assertEqual(Image.open(l_out).size, (1920, 1080))
+
 
 if __name__ == "__main__":
     unittest.main()

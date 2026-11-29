@@ -939,89 +939,16 @@ def compose_fallback_thumbnail(
     video_format: str,
     lane: str,
 ) -> None:
-    """Compose a broadcast-grade full-bleed orbital-dossier JPEG thumbnail inside safe margins."""
-    w, h = (1920, 1080) if video_format == "longform" else (1080, 1920)
-    img = Image.new("RGBA", (w, h), (9, 18, 36, 255))
-    draw = ImageDraw.Draw(img)
+    """Compose a broadcast-grade high-CTR orbital-dossier JPEG thumbnail inside safe margins."""
+    from tools.thumbnail_composer import compose_broadcast_thumbnail
 
-    # Rich dark teal -> deep navy -> cosmic indigo vertical gradient
-    for y in range(h):
-        t = y / max(1, h - 1)
-        r = int(12 + 18 * t)
-        g = int(46 - 24 * t)
-        b = int(68 + 12 * math.sin(t * math.pi))
-        draw.line([(0, y), (w, y)], fill=(r, g, b, 255))
-
-    # Subtle archival grid + glowing orbital ellipses
-    for gx in range(0, w, 64):
-        draw.line([(gx, 0), (gx, h)], fill=(246, 241, 229, 14), width=1)
-    for gy in range(0, h, 64):
-        draw.line([(0, gy), (w, gy)], fill=(246, 241, 229, 14), width=1)
-
-    cx, cy = (int(w * 0.68), int(h * 0.54)) if video_format == "longform" else (w // 2, int(h * 0.56))
-    for rx, ry, col in [
-        (int(min(w, h) * 0.42), int(min(w, h) * 0.42), (94, 234, 212, 85)),
-        (int(min(w, h) * 0.52), int(min(w, h) * 0.24), (56, 189, 248, 70)),
-        (int(min(w, h) * 0.28), int(min(w, h) * 0.28), (246, 241, 229, 55)),
-    ]:
-        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=col, width=3)
-
-    # Composite primary transparent cutout cleanly into focal reticle
-    if cutout_png.is_file():
-        with Image.open(cutout_png) as raw_cut:
-            cut = raw_cut.convert("RGBA")
-            bbox = cut.getchannel("A").getbbox()
-            if bbox:
-                cut = cut.crop(bbox)
-            target_dim = int(min(w, h) * (0.58 if video_format == "longform" else 0.54))
-            cut.thumbnail((target_dim, target_dim), Image.Resampling.LANCZOS)
-            # Soft cyan glow behind cutout
-            glow = Image.new("RGBA", (cut.width + 60, cut.height + 60), (0, 0, 0, 0))
-            glow_mask = cut.getchannel("A")
-            glow_solid = Image.new("RGBA", cut.size, (56, 189, 248, 120))
-            glow.paste(glow_solid, (30, 30), glow_mask)
-            glow = glow.filter(ImageFilter.GaussianBlur(24))
-            px = cx - cut.width // 2
-            py = cy - cut.height // 2
-            img.alpha_composite(glow, (px - 30, py - 30))
-            img.alpha_composite(cut, (px, py))
-
-    # Load bold system font (Ubuntu DejaVuSans-Bold or Windows Impact/Arial Bold)
-    font_candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        r"C:\Windows\Fonts\impact.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
-    ]
-    font_path = next((fp for fp in font_candidates if Path(fp).is_file()), None)
-    title_size = 112 if video_format == "longform" else 108
-    font = ImageFont.truetype(font_path, title_size) if font_path else ImageFont.load_default()
-    badge_font = ImageFont.truetype(font_path, 34) if font_path else ImageFont.load_default()
-
-    # Draw bold uppercase title inside safe margins (18-38% top on 9:16; left safe area on 16:9)
-    lines = [ln.strip().upper() for ln in title_lines if ln.strip()][:3] or ["DECLASSIFIED", "FILES"]
-    if video_format == "longform":
-        tx = int(w * 0.08)
-        ty = int(h * 0.24)
-        # Lane pill
-        draw.rectangle([tx, ty - 62, tx + 240, ty - 14], fill=(185, 28, 28, 245))
-        draw.text((tx + 16, ty - 56), f"{lane.upper()} DOSSIER", fill=(246, 241, 229, 255), font=badge_font)
-        for i, line in enumerate(lines):
-            col = (94, 234, 212, 255) if i == 1 else (255, 255, 255, 255)
-            draw.text((tx + 4, ty + i * 124 + 4), line, fill=(0, 0, 0, 210), font=font)
-            draw.text((tx, ty + i * 124), line, fill=col, font=font)
-    else:
-        ty = int(h * 0.20)
-        for i, line in enumerate(lines):
-            tb = draw.textbbox((0, 0), line, font=font)
-            tw = tb[2] - tb[0]
-            tx = max(int(w * 0.10), (w - tw) // 2)
-            col = (253, 224, 71, 255) if i == len(lines) - 1 else (255, 255, 255, 255)
-            draw.text((tx + 5, ty + i * 116 + 5), line, fill=(0, 0, 0, 220), font=font)
-            draw.text((tx, ty + i * 116), line, fill=col, font=font)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.convert("RGB").save(out_path, "JPEG", quality=92)
+    compose_broadcast_thumbnail(
+        out_path=out_path,
+        title_lines=title_lines,
+        cutout_png=cutout_png,
+        video_format=video_format,
+        lane=lane,
+    )
 
 
 def openai_generate_image(prompt: str, size: str = "1024x1024") -> bytes | None:
@@ -1388,17 +1315,28 @@ def _execute_authored_attempt(
     ]
 
     word_guidance = (
-        "LONG-FORM SINGLE-MYSTERY DEEP DIVE (3 to 4 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 20 to 26 words each (totaling ~230 to 310 words, roughly 2.5 to 3.8 minutes with pauses and outro), structured across 3 clear documentary chapters."
+        "LONG-FORM SINGLE-MYSTERY DEEP DIVE (2.5 to 3.5 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 15 to 20 words each (crisp documentary pace under 7.5 seconds per sentence), structured across 3 clear documentary chapters."
         if video_format == "longform"
-        else "HIGH-RETENTION SHORT (26 to 34 seconds): Beat 1 (opening hook) MUST be 7 to 10 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 15 words each; Beat 4 (closer) must be 11 to 16 words ending with an engaging comment-driving prompt (e.g., inviting viewers to weigh in on the mystery, using a period not a question mark)."
+        else "HIGH-RETENTION SHORT (26 to 32 seconds): Beat 1 (opening hook) MUST be 7 to 9 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 14 words each; Beat 4 (closer) must be 11 to 15 words ending with an engaging comment-driving prompt (using a period not a question mark)."
     )
     title_guidance = (
         "Single-mystery curiosity-gap YouTube title (max 68 characters, NO hashtags inside title, NO 'Topic A, Topic B & Topic C' lists, NO angle brackets). NEVER use Shorts-feed throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide in titles — frame declassified records around curiosity and official archives."
         if video_format == "longform"
         else "Punchy curiosity-gap Short title (max 64 characters, NO hashtags inside title, NO angle brackets). NEVER use feed-throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide — frame declassified files around curiosity and official archives."
     )
+    insights_block = ""
+    insights_file = ROOT / "analytics_insights.json"
+    if insights_file.is_file():
+        try:
+            ins = json.loads(insights_file.read_text(encoding="utf-8-sig"))
+            tips = [str(t).strip() for t in ins.get("prompt_guidance", []) if str(t).strip()][:4]
+            if tips:
+                insights_block = "\nLIVE CHANNEL RETENTION INSIGHTS (apply these proven patterns):\n" + "\n".join(f"- {t}" for t in tips) + "\n"
+        except Exception:
+            pass
     prompt = f"""You are the lead documentary scriptwriter for 2moroBrief ("Unexplained files. Frontier tech.").
-Create a cohesive, high-retention {video_format.upper()} video in the `{lane}` lane using ONLY the {len(sources_table)} live-verified sources below.
+Create a cohesive, high-retention {video_format.upper()} video in the `{lane}` lane about ONE focused topic ({chosen_dossier_topic or lane}) using ONLY the {len(sources_table)} live-verified sources below.
+{insights_block}
 
 VERIFIED SOURCES (use ALL {len(sources_table)} in order, 1 sentence per source):
 {json.dumps(sources_table, indent=2)}

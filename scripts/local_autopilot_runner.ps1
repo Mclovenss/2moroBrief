@@ -124,6 +124,12 @@ try {
         exit 0
     }
 
+    # Refresh live YouTube Analytics insights once per morning so scripts continuously adapt from real retention data
+    if ($Slot -eq "morning_short" -and (Test-Path (Join-Path $RepoRoot "scripts\analytics_coach.py"))) {
+        Write-Log "Refreshing live YouTube Analytics retention insights..."
+        Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "scripts\analytics_coach.py")) | Out-Null
+    }
+
     Write-Log "Running scripts/cloud_autopilot.py --slot $Slot --privacy $Privacy --skip-if-published"
     $rc = Invoke-LoggedCommand $PythonExe @(
         (Join-Path $RepoRoot "scripts\cloud_autopilot.py"),
