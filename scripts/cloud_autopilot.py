@@ -743,28 +743,20 @@ def apply_dynamic_slide_types(
 
 
 def inject_longform_chapters(run_dir: Path, upload_meta: dict) -> dict:
-    """Compute exact YouTube chapter timestamps from shot_timing.json and append to Long-Form description."""
-    timing_path = run_dir / "shot_timing.json"
-    if not timing_path.is_file():
-        return upload_meta
-    try:
-        st = json.loads(timing_path.read_text(encoding="utf-8"))
-    except Exception:
-        return upload_meta
-
-    t = 0.0
+    """Read exact YouTube chapter timestamps from pipeline.py's chapters.json and append to Long-Form description."""
+    chapters_path = run_dir / "chapters.json"
     ch_lines: list[str] = []
-    seen: set[str] = set()
-    for row in st:
-        ch = (row.get("chapter") or "").strip()
-        if ch and ch not in seen:
-            seen.add(ch)
-            # Clean leading "01 · " prefix for crisp YouTube chapter titles
-            label = re.sub(r"^\d+\s*[·•:\-]\s*", "", ch).strip() or ch
-            sec = 0 if not ch_lines else int(round(t))
-            mm, ss = divmod(sec, 60)
-            ch_lines.append(f"{mm}:{ss:02d} {label}")
-        t += float(row.get("duration", 0.0))
+    if chapters_path.is_file():
+        try:
+            rows = json.loads(chapters_path.read_text(encoding="utf-8"))
+            for row in rows:
+                ts = str(row.get("timestamp") or "").strip()
+                raw_title = str(row.get("title") or "").strip()
+                label = re.sub(r"^\d+\s*[·•:\-]\s*", "", raw_title).strip() or raw_title
+                if ts and label:
+                    ch_lines.append(f"{ts} {label}")
+        except Exception:
+            pass
 
     if len(ch_lines) < 2:
         return upload_meta

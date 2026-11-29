@@ -210,14 +210,13 @@ class LocalAutopilotGuardTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             rd = Path(tmp)
-            (rd / "shot_timing.json").write_text(json.dumps([
-                {"duration": 10.0, "chapter": "01 · Opening Breach"},
-                {"duration": 35.0, "chapter": "01 · Opening Breach"},
-                {"duration": 40.0, "chapter": "02 · Autonomous Exploit"},
-                {"duration": 30.0, "chapter": "03 · Global Defense"},
+            (rd / "chapters.json").write_text(json.dumps([
+                {"seconds": 0, "timestamp": "00:00", "title": "01 · Opening Breach"},
+                {"seconds": 45, "timestamp": "00:45", "title": "02 · Autonomous Exploit"},
+                {"seconds": 85, "timestamp": "01:25", "title": "03 · Global Defense"},
             ]), encoding="utf-8")
             up = inject_longform_chapters(rd, {"title": "Test", "description": "Summary text."})
-            self.assertIn("Chapters:\n0:00 Opening Breach\n0:45 Autonomous Exploit\n1:25 Global Defense", up["description"])
+            self.assertIn("Chapters:\n00:00 Opening Breach\n00:45 Autonomous Exploit\n01:25 Global Defense", up["description"])
 
 
 if __name__ == "__main__":
