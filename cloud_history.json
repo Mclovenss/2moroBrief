@@ -399,6 +399,29 @@
         "rtg_battery.png",
         "golden_record.png"
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "evening_short",
+      "format": "short",
+      "lane": "uap",
+      "dossier_topic": "Congressional UAP Hearings and Pentagon AARO Unresolved Cases",
+      "slug": "2026-11-29_pentagon-uap-hearings-unresolved",
+      "title": "What the Pentagon's Declassified UAP Files Actually Reveal",
+      "video_id": "Qx6nOLGffwM",
+      "url": "https://youtube.com/watch?v=Qx6nOLGffwM",
+      "privacy": "public",
+      "urls": [
+        "https://www.bbc.com/news/world-us-canada-66320498",
+        "https://usaherald.com/ufo-files/",
+        "https://7news.com.au/news/world/pentagon-received-hundreds-of-new-uap-reports-but-says-no-evidence-of-extraterrestrial-activity-c-16771693",
+        "https://earthsky.org/human-world/pentagon-uap-files-part-8-radar-track-analysis/"
+      ],
+      "cutouts": [
+        "classified_dossier.png",
+        "redacted_memo_page.png",
+        "europa_ice_moon.png"
+      ]
     }
   ]
 }
