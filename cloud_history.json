@@ -468,6 +468,29 @@
         "blackbird_sr71.png",
         "groom_lake_map.png"
       ]
+    },
+    {
+      "date": "2026-11-30",
+      "slot": "afternoon_short",
+      "format": "short",
+      "lane": "conspiracy",
+      "dossier_topic": "Operation Paperclip Secret Cold War Rocket Scientists Program",
+      "slug": "2026-11-30_secret-paperclip-cold-war-files-r2",
+      "title": "The Secret Cold War Files US Intelligence Hid",
+      "video_id": "1X9HO6X4aTc",
+      "url": "https://youtube.com/watch?v=1X9HO6X4aTc",
+      "privacy": "public",
+      "urls": [
+        "https://www.smithsonianmag.com/smart-news/why-us-government-brought-nazi-scientists-america-after-world-war-ii-180961110/",
+        "https://www.archives.gov/iwg/declassified-records",
+        "https://www.livescience.com/space/astronomy/you-had-one-job-astrophysicist-and-star-trek-science-advisor-erin-macdonald-on-the-secret-to-her-success-and-the-science-flubs-that-haunt-her",
+        "https://arstechnica.com/gadgets/2026/11/apple-launches-its-first-red-products-in-three-years/"
+      ],
+      "cutouts": [
+        "vault_safe_door.png",
+        "roswell_weather_balloon.png",
+        "radar_dome_base.png"
+      ]
     }
   ]
 }
