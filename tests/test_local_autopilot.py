@@ -2,6 +2,7 @@ from datetime import date
 import unittest
 
 from scripts.cloud_autopilot import (
+    _safe_grounding_fallback,
     apply_dynamic_slide_types,
     assign_agents_by_domain,
     build_fallback_pinned_comment,
@@ -13,8 +14,12 @@ from scripts.cloud_autopilot import (
     is_clean_editorial_excerpt,
     is_offtopic_or_deal,
     pick_lane_and_format,
+    reorder_verified_for_beats,
+    sanitize_spoken_sentence,
+    score_paragraph_relevance,
     select_library_cutouts_per_sentence,
     slot_already_published_today,
+    validate_story_coherence,
 )
 
 
@@ -277,6 +282,105 @@ class LocalAutopilotGuardTests(unittest.TestCase):
             sfx_out = generate_all(troot / "sfx")
             names = {p.name for p in sfx_out}
             self.assertEqual(names, {"paper_whoosh.wav", "cutout_slap.wav", "stat_chime.wav", "hook_thud.wav", "tension_riser.wav"})
+
+    def test_storytelling_filters_bios_promos_dangling_endings_and_reorders_beats(self):
+        # 1. Exact real-world leaks from Nov 29 Shorts must now be blocked at probe time
+        haley_bio = (
+            "Haley Zaremba is an energy journalist and researcher with more than a decade "
+            "of professional experience covering global energy systems and climate policy."
+        )
+        earthsky_ad = (
+            "The 2027 lunar calendar from EarthSky is now available! See the moon's phase "
+            "for every day of the year. Makes a great gift! Order yours today."
+        )
+        clean_fusion = (
+            "A record-breaking tokamak experiment sustained superheated fusion plasma for "
+            "more than six minutes, pushing commercial star power closer to reality."
+        )
+        self.assertFalse(is_clean_editorial_excerpt(haley_bio))
+        self.assertFalse(is_clean_editorial_excerpt(earthsky_ad))
+        self.assertTrue(is_clean_editorial_excerpt(clean_fusion))
+
+        # 2. Topic-relevance scoring prefers concrete on-topic journalism over generic tail paragraphs
+        generic_tail = (
+            "Many observers around the world continue watching these developments closely "
+            "as public discussions unfold over the coming months."
+        )
+        sc_good = score_paragraph_relevance(
+            clean_fusion,
+            topic_hint="nuclear fusion tokamak plasma breakthrough",
+            article_title="Tokamak sustains fusion plasma record",
+            position_ratio=0.15,
+        )
+        sc_tail = score_paragraph_relevance(
+            generic_tail,
+            topic_hint="nuclear fusion tokamak plasma breakthrough",
+            article_title="Tokamak sustains fusion plasma record",
+            position_ratio=0.90,
+        )
+        self.assertGreater(sc_good, sc_tail + 5.0)
+
+        # 3. Narrative arc reordering keeps verified sources and beats in strict lockstep
+        verified = [
+            {"capture_id": "src_01_a", "target_text": "Source A"},
+            {"capture_id": "src_02_b", "target_text": "Source B"},
+            {"capture_id": "src_03_c", "target_text": "Source C"},
+            {"capture_id": "src_04_d", "target_text": "Source D"},
+        ]
+        reordered_beats = [
+            {"capture_id": "src_03_c", "spoken_sentence": "Hook from C."},
+            {"capture_id": "src_01_a", "spoken_sentence": "Evidence from A."},
+            {"capture_id": "src_04_d", "spoken_sentence": "Twist from D."},
+            {"capture_id": "src_02_b", "spoken_sentence": "Payoff from B."},
+        ]
+        v_out, b_out = reorder_verified_for_beats(verified, reordered_beats)
+        self.assertEqual([v["capture_id"] for v in v_out], ["src_03_c", "src_01_a", "src_04_d", "src_02_b"])
+        self.assertEqual([b["capture_id"] for b in b_out], ["src_03_c", "src_01_a", "src_04_d", "src_02_b"])
+
+        # 4. Coherence validator catches dangling endings, negative Beat 1 hooks, robotic transitions
+        bad_excerpts = [
+            "US lawmakers say hearings are not bringing little green men to Congress.",
+            "Pentagon infrared videos captured fast-moving objects over military ranges.",
+            "Investigators reviewed hundreds of military sighting reports with limited data.",
+            "A tokamak reactor produced a record amount of fusion energy right before shutdown.",
+        ]
+        bad_sents = [
+            "US lawmakers are not bringing little green men.",
+            "Meanwhile Pentagon infrared videos showed objects over military ranges.",
+            "Now an investigator reviewed hundreds of sighting reports with limited data.",
+            "Recently a tokamak reactor produced a record amount of energy right before.",
+        ]
+        issues = validate_story_coherence(bad_sents, bad_excerpts, video_format="short")
+        joined = " | ".join(issues)
+        self.assertIn("flat negative", joined)
+        self.assertIn("robotic disjoint opener", joined)
+        self.assertIn("dangling cut-off word 'before'", joined)
+
+        # 5. Clean 4-beat documentary arc passes with zero issues
+        good_excerpts = [
+            "Declassified Navy sensor logs recorded an unexplained object accelerating above the Pacific Ocean.",
+            "Pentagon analysts confirmed multiple military infrared cameras tracked the craft across restricted airspace.",
+            "Despite hundreds of official sighting reports, investigators still lack enough sensor telemetry to explain every case.",
+            "Lawmakers now demand full transparency from defense agencies as new declassified archives enter public review.",
+        ]
+        good_sents = [
+            "Navy sensors tracked an unexplained object over the Pacific Ocean.",
+            "Inside those Pentagon files, military infrared cameras locked onto the craft across restricted airspace.",
+            "Yet despite hundreds of official reports, investigators still lack telemetry to explain every case.",
+            "Now lawmakers are pushing defense agencies for full transparency as more declassified archives open.",
+        ]
+        self.assertEqual(validate_story_coherence(good_sents, good_excerpts, video_format="short"), [])
+
+        # 6. Sanitizer enforces single-sentence continuity & safe fallback trims dangling words
+        self.assertEqual(
+            sanitize_spoken_sentence("U.S. officials released 12 files. More arrived later."),
+            "US officials released twelve files, More arrived later.",
+        )
+        fb = _safe_grounding_fallback(
+            "Recently a tokamak reactor produced a record amount of plasma energy right before the sudden shutdown occurred.",
+            max_words=13,
+        )
+        self.assertFalse(fb.rstrip(".").split()[-1].lower() in {"before", "after", "while", "because", "and", "the"})
 
 
 if __name__ == "__main__":

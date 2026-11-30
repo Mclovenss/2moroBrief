@@ -439,22 +439,208 @@ BOILERPLATE_RE = re.compile(
     r"affiliate commission|purchase through links|materials provided by|original written by|"
     r"powered by salesforce|marketing cloud|terms & conditions|terms of use|share this article|"
     r"follow us on|download the app|image credit|photo credit|editor's note|sponsored content|"
-    r"breaking news alerts|listen to this article|create an account|sign in to continue",
+    r"breaking news alerts|listen to this article|create an account|sign in to continue|"
+    # Author bio / staff profile traps
+    r"\bis an?\b[^.]{0,60}\b(?:journalist|reporter|writer|editor|correspondent|researcher|contributor|author|columnist|blogger)\b|"
+    r"more than a decade of professional experience|professional experience covering|"
+    r"\b(?:staff writer|senior editor|contributing writer|managing editor|freelance writer|science writer)\b|"
+    r"\bholds a (?:bachelor|master|phd|degree)\b|\bfollow (?:him|her|them) on\b|"
+    # Merch / shop / calendar / promo CTA traps
+    r"\bis now available\b|\bmakes a great gift\b|\border yours\b|\bbuy now\b|\bshop now\b|"
+    r"\bget yours\b|\bavailable now\b|\bpre-?order\b|\blimited time\b|\buse code\b|\bpromo code\b|"
+    r"\bdonate today\b|\bsupport our journalism\b|\bbecome a member\b|\bjoin our\b|"
+    r"\blunar calendar\b|\bpodcast episode\b|\bclick here\b|\bwatch our\b|\bread more:\b",
+    re.IGNORECASE,
+)
+
+BYLINE_PREFIX_RE = re.compile(
+    r"^(?:By|Updated|Published|Posted|Credit|Photo|Image|Illustration|Source|Related|More)\b[\s:]+",
+    re.IGNORECASE,
+)
+
+TOPIC_STOPWORDS = frozenset({
+    "that", "this", "with", "from", "have", "about", "after", "before", "could", "would",
+    "should", "what", "when", "where", "which", "into", "over", "under", "their", "there",
+    "these", "those", "says", "said", "scientists", "study", "report", "news", "files",
+    "mystery", "declassified", "today", "year", "years", "more", "most", "some", "many",
+    "also", "just", "than", "then", "they", "them", "been", "were", "will", "first",
+    "other", "still", "even", "much", "such", "only", "make", "made", "like", "time",
+})
+
+DANGLING_END_WORDS = frozenset({
+    "a", "an", "the", "and", "but", "or", "nor", "so", "yet", "for", "of", "in", "on", "at",
+    "to", "by", "as", "if", "with", "from", "into", "onto", "upon", "before", "after",
+    "because", "while", "when", "where", "which", "that", "who", "whom", "whose", "than",
+    "then", "until", "unless", "whether", "about", "during", "through", "between",
+    "against", "without", "within", "toward", "towards", "across", "behind", "beyond",
+    "under", "over", "near", "since", "though", "although", "while", "however",
+})
+
+ROBOTIC_OPENERS_RE = re.compile(
+    r"^(?:Meanwhile|Now an?|In other news|Separately|Additionally|Furthermore|Moreover)\b",
     re.IGNORECASE,
 )
 
 
 def is_clean_editorial_excerpt(text: str) -> bool:
-    """Reject boilerplate footers, affiliate disclosures, and credit lines."""
+    """Reject boilerplate footers, author bios, shop promos, affiliate disclosures, and credit lines."""
     t = " ".join((text or "").split()).strip()
     if len(t) < 60 or len(t) > 220:
         return False
     if BOILERPLATE_RE.search(t):
         return False
+    if BYLINE_PREFIX_RE.match(t):
+        return False
+    # Reject ad/promo copy packed with exclamation marks
+    if t.count("!") >= 2:
+        return False
+    # Must begin like a proper editorial sentence (uppercase letter or opening quote)
+    if not re.match(r'^["“\'(]?[A-Z]', t):
+        return False
     # Reject lines that are mostly uppercase menus or lack basic sentence structure
     if sum(1 for c in t if c.isalpha()) < 40:
         return False
     return True
+
+
+def _extract_topic_keywords(text: str) -> set[str]:
+    return {
+        w for w in re.findall(r"[a-z0-9]{4,}", (text or "").lower())
+        if w not in TOPIC_STOPWORDS and not w.isdigit()
+    }
+
+
+def score_paragraph_relevance(
+    para: str,
+    topic_hint: str = "",
+    article_title: str = "",
+    position_ratio: float = 0.0,
+) -> float:
+    """Score a verified editorial paragraph for narrative informativeness and topic alignment.
+
+    Strongly prefers substantive body paragraphs that directly discuss the video's single topic,
+    and penalizes bottom-of-page blurbs (where author bios and promos hide) and ad-like copy.
+    """
+    t = " ".join((para or "").split()).strip()
+    if not is_clean_editorial_excerpt(t):
+        return -100.0
+
+    para_words = _extract_topic_keywords(t)
+    topic_words = _extract_topic_keywords(topic_hint)
+    title_words = _extract_topic_keywords(article_title)
+
+    score = 0.0
+    topic_overlap = len(para_words & topic_words)
+    title_overlap = len(para_words & title_words)
+    score += topic_overlap * 3.5
+    score += title_overlap * 1.5
+
+    # Reward concrete documentary specifics (numbers, dates, named entities inside sentence)
+    if re.search(r"\b\d+(?:[.,]\d+)?\b", t):
+        score += 1.5
+    mid_caps = re.findall(r"(?<=\s)[A-Z][a-z]{2,}\b", t[1:])
+    if mid_caps:
+        score += min(len(mid_caps), 3) * 0.5
+
+    # Reward sweet-spot editorial sentence length (90-185 chars)
+    if 90 <= len(t) <= 185:
+        score += 1.0
+
+    # Penalize bottom-of-article positions where author bios & footer promos frequently sit
+    if position_ratio > 0.78:
+        score -= 3.5
+    elif position_ratio <= 0.35:
+        score += 1.0
+
+    # Penalize promotional second-person / sales tone
+    promo_pronouns = len(re.findall(r"\b(?:your|yours|our|we're|you'll|shop|gift|order)\b", t, re.IGNORECASE))
+    score -= promo_pronouns * 2.0
+
+    # Slight penalty for exclamation marks (rare in solid journalism, common in promos)
+    score -= t.count("!") * 2.5
+    return round(score, 2)
+
+
+def reorder_verified_for_beats(
+    verified: list[dict],
+    beats: list[dict],
+) -> tuple[list[dict], list[dict]]:
+    """Reorder `verified` to match Gemini's chosen narrative beat order (Hook -> Evidence -> Twist -> Payoff).
+
+    Only reorders when `beats` contains an exact 1-to-1 permutation of all `verified` capture_ids;
+    otherwise keeps original order safely.
+    """
+    if len(verified) != len(beats):
+        return verified, beats
+    by_id = {v["capture_id"]: v for v in verified}
+    beat_ids = [str(b.get("capture_id") or "").strip() for b in beats]
+    if len(set(beat_ids)) == len(verified) and all(cid in by_id for cid in beat_ids):
+        reordered_verified = [by_id[cid] for cid in beat_ids]
+        return reordered_verified, beats
+    return verified, beats
+
+
+def validate_story_coherence(
+    sentences: list[str],
+    excerpts: list[str],
+    video_format: str = "short",
+) -> list[str]:
+    """Deterministically detect storytelling defects (dangling endings, bio leaks, robotic jumps, bad hooks)."""
+    issues: list[str] = []
+    if len(sentences) != len(excerpts):
+        issues.append(f"Sentence count ({len(sentences)}) does not match excerpt count ({len(excerpts)}).")
+        return issues
+
+    for i, (sent, exc) in enumerate(zip(sentences, excerpts)):
+        idx = i + 1
+        s = (sent or "").strip()
+        if not s:
+            issues.append(f"Beat {idx}: empty sentence.")
+            continue
+
+        # Must be exactly one spoken sentence so shotTiming stays aligned 1:1
+        if len(pipeline.split_sentences(s)) > 1:
+            issues.append(f"Beat {idx}: contains multiple sentences instead of one continuous beat.")
+
+        # Check for boilerplate / author-bio / shop-promo leakage
+        if BOILERPLATE_RE.search(s):
+            issues.append(f"Beat {idx}: contains author-bio or promo boilerplate phrasing.")
+
+        # Check for dangling cut-off endings like "...right before." or "...because."
+        tokens = re.findall(r"[A-Za-z']+", s)
+        if not tokens:
+            issues.append(f"Beat {idx}: no spoken words.")
+            continue
+        last_word = tokens[-1].lower()
+        if last_word in DANGLING_END_WORDS:
+            issues.append(f"Beat {idx}: ends on dangling cut-off word '{last_word}'.")
+
+        # Check robotic disconnected openers
+        if i > 0 and ROBOTIC_OPENERS_RE.match(s):
+            issues.append(f"Beat {idx}: uses robotic disjoint opener ('{tokens[0]}').")
+
+        # Word budget checks
+        wc = len(tokens)
+        if video_format == "short":
+            if i == 0 and (wc < 6 or wc > 12):
+                issues.append(f"Beat 1 hook has {wc} words (target 7-11).")
+            elif i > 0 and (wc < 8 or wc > 17):
+                issues.append(f"Beat {idx} has {wc} words (target 10-15).")
+            # Avoid flat negative denial openers on Shorts Beat 1
+            if i == 0 and re.search(r"\b(?:are not|is not|was not|were not|did not|does not|never will)\b", s, re.IGNORECASE):
+                issues.append("Beat 1 hook opens with a flat negative statement instead of a curiosity hook.")
+        else:
+            if i == 0 and (wc < 6 or wc > 13):
+                issues.append(f"Beat 1 hook has {wc} words (target 8-11).")
+            elif i > 0 and (wc < 8 or wc > 23):
+                issues.append(f"Beat {idx} has {wc} words (target 14-20).")
+
+        # Grounding overlap check
+        shared = pipeline._content_stems(s) & pipeline._content_stems(exc)
+        if len(shared) < 2:
+            issues.append(f"Beat {idx}: weak source grounding ({len(shared)} shared stems, need >= 2).")
+
+    return issues
 
 
 def load_env_key() -> str:
@@ -908,13 +1094,15 @@ def probe_verified_passages(
     lane: str,
     max_per_domain: int = 1,
     max_per_url: int = 1,
+    topic_hint: str = "",
 ) -> list[dict]:
     """Open candidate URLs at 3x Retina (360x640 @ 3x) and verify live verbatim sentences.
 
     Each accepted passage MUST pass:
-      1. Editorial boilerplate filter (no affiliate notices, credits, or newsletter footers)
-      2. Exact Playwright 3x Retina locate_target + measure_target visibility check
-      3. Exact tools.source_grounding html_text() normalization match so pipeline.py verify
+      1. Editorial boilerplate/bio/promo filter + DOM container exclusion (no author bios, sidebars, or promos)
+      2. Topic-relevance ranking (selects the most informative on-topic body paragraph, not just <p> #1)
+      3. Exact Playwright 3x Retina locate_target + measure_target visibility check
+      4. Exact tools.source_grounding html_text() normalization match so pipeline.py verify
          is guaranteed to pass downstream.
     """
     from playwright.sync_api import sync_playwright
@@ -997,36 +1185,71 @@ def probe_verified_passages(
                 if len(page_norm_html) < 200:
                     continue
 
-                # Pull clean visible body paragraphs
-                raw_paras = page.evaluate("""() => {
-                    const els = Array.from(document.querySelectorAll('article p, main p, p'));
+                # Pull clean visible body paragraphs while excluding author-bio, promo, footer, and sidebar DOM nodes
+                raw_para_objs = page.evaluate("""() => {
+                    const badAncRe = /(?:author|bio|byline|promo|newsletter|subscribe|sidebar|related|merch|shop|store|banner|callout|donate|widget|comment|footer|credit|disclosure)/i;
+                    const primaryEls = Array.from(document.querySelectorAll('article p, main p'));
+                    const els = primaryEls.length >= 3 ? primaryEls : Array.from(document.querySelectorAll('article p, main p, p'));
                     const out = [];
                     const seen = new Set();
-                    for (const el of els) {
+                    const total = Math.max(els.length, 1);
+                    for (let idx = 0; idx < els.length; idx++) {
+                        const el = els[idx];
+                        if (el.closest('footer, aside, nav, header, form, figcaption')) continue;
+                        let skipNode = false;
+                        let anc = el;
+                        for (let depth = 0; depth < 6 && anc; depth++) {
+                            const tag = (anc.tagName || '').toLowerCase();
+                            if (tag === 'body' || tag === 'html') break;
+                            const idCls = ((anc.id || '') + ' ' + (typeof anc.className === 'string' ? anc.className : '')).trim();
+                            if (idCls && badAncRe.test(idCls)) {
+                                skipNode = true;
+                                break;
+                            }
+                            anc = anc.parentElement;
+                        }
+                        if (skipNode) continue;
                         const t = (el.innerText || '').replace(/\\s+/g, ' ').trim();
-                        if (t.length < 70 || t.length > 280) continue;
-                        if (/cookie|subscribe|sign up|newsletter|privacy policy|privacy notice|all rights reserved|javascript|research rooms will close|thanksgiving|holiday|adobe reader|contact us|affiliate commission|purchase through links|materials provided by|original written by|powered by salesforce|marketing cloud|terms & conditions/i.test(t)) continue;
+                        if (t.length < 70 || t.length > 320) continue;
                         if (seen.has(t)) continue;
                         seen.add(t);
-                        out.push(t);
-                        if (out.length >= 16) break;
+                        out.push({ text: t, pos: idx / total });
+                        if (out.length >= 24) break;
                     }
                     return out;
                 }""")
 
-                # Verify up to max_per_url distinct passages on this page
-                per_url_found = 0
-                allowed_here = min(max_per_url, max_per_domain - domain_counts.get(final_dom, 0), needed - len(verified))
-                for para in raw_paras:
-                    if per_url_found >= allowed_here:
-                        break
+                # Rank candidate sentences by topic relevance & editorial substance before Playwright measurement
+                article_title = item.get("title") or title
+                scored_cands: list[tuple[float, str]] = []
+                seen_cands: set[str] = set()
+                for obj in raw_para_objs:
+                    para = obj.get("text", "")
+                    pos = float(obj.get("pos", 0.0))
                     sent_match = re.match(r"^([^.!?]{65,210}[.!?])", para)
                     cand_text = sent_match.group(1).strip() if sent_match else para
                     if not is_clean_editorial_excerpt(cand_text):
                         continue
                     norm_cand = normalized(cand_text)
-                    if norm_cand in used_texts or norm_cand not in page_norm_html:
+                    if norm_cand in used_texts or norm_cand in seen_cands or norm_cand not in page_norm_html:
                         continue
+                    seen_cands.add(norm_cand)
+                    sc = score_paragraph_relevance(
+                        cand_text,
+                        topic_hint=topic_hint,
+                        article_title=article_title,
+                        position_ratio=pos,
+                    )
+                    scored_cands.append((sc, cand_text))
+                scored_cands.sort(key=lambda pair: -pair[0])
+
+                # Verify up to max_per_url distinct highest-scoring passages on this page
+                per_url_found = 0
+                allowed_here = min(max_per_url, max_per_domain - domain_counts.get(final_dom, 0), needed - len(verified))
+                for sc, cand_text in scored_cands:
+                    if per_url_found >= allowed_here:
+                        break
+                    norm_cand = normalized(cand_text)
                     try:
                         cap = {"id": f"probe_{len(verified)+1}", "url": final_url, "target_text": cand_text}
                         loc, _ = locate_target(page, cap)
@@ -1041,10 +1264,10 @@ def probe_verified_passages(
                                 "url": final_url,
                                 "domain": final_dom,
                                 "date": iso_date,
-                                "title": item.get("title") or title,
+                                "title": article_title,
                                 "target_text": cand_text,
                             })
-                            print(f"  [VERIFIED {len(verified)}/{needed}] {final_dom} ({iso_date}): {cand_text[:72]}...", flush=True)
+                            print(f"  [VERIFIED {len(verified)}/{needed}] {final_dom} ({iso_date}, rel={sc:.1f}): {cand_text[:72]}...", flush=True)
                     except Exception:
                         continue
 
@@ -1080,8 +1303,13 @@ def _int_to_words(n: int) -> str:
 
 
 def sanitize_spoken_sentence(sentence: str) -> str:
-    """Guarantee strict AGENTS.md speech continuity: words, spaces, commas, periods, apostrophes only."""
-    s = sentence.strip()
+    """Guarantee strict AGENTS.md speech continuity: one clean spoken sentence, words/spaces/commas/period/apostrophes only."""
+    s = (sentence or "").strip()
+    # Normalize dotted acronyms like U.S. / U.K. / Dr. before stripping internal periods
+    s = re.sub(r"\bU\.S\.A\.(?=\s|$|[,.!?])", "US", s)
+    s = re.sub(r"\bU\.S\.(?=\s|$|[,.!?])", "US", s)
+    s = re.sub(r"\bU\.K\.(?=\s|$|[,.!?])", "UK", s)
+    s = re.sub(r"\b(Dr|Mr|Mrs|Ms|Prof|Gen|Sen|Rep)\.(?=\s)", r"\1", s)
     s = s.replace("—", ", ").replace("–", " ").replace("-", " ")
     s = s.replace(":", ",").replace(";", ",").replace("?", ".").replace("!", ".")
     s = s.replace("%", " percent").replace("$", " dollars ")
@@ -1097,9 +1325,102 @@ def sanitize_spoken_sentence(sentence: str) -> str:
     s = re.sub(r"\s+,", ",", s)
     s = re.sub(r"\s+\.", ".", s)
     s = re.sub(r"\s+", " ", s).strip()
-    if not s.endswith("."):
-        s = s.rstrip(", ") + "."
-    return s
+    # Keep each beat strictly ONE sentence so shotTiming aligns 1:1 with shots
+    s = s.rstrip(". ")
+    if "." in s:
+        s = re.sub(r"\.\s+", ", ", s).replace(".", "")
+    s = re.sub(r",\s*,+", ",", s).strip(" ,")
+    return (s + ".") if s else ""
+
+
+def _safe_grounding_fallback(excerpt: str, max_words: int = 15) -> str:
+    """Build a clean, non-dangling fallback sentence from an excerpt when grounding falls below 2 stems."""
+    clean = sanitize_spoken_sentence(excerpt).rstrip(".")
+    words = clean.split()
+    if len(words) <= max_words:
+        chosen = words
+    else:
+        # Prefer breaking at a comma before max_words if >= 8 words
+        prefix = " ".join(words[:max_words])
+        if "," in prefix and len(prefix.rsplit(",", 1)[0].split()) >= 8:
+            chosen = prefix.rsplit(",", 1)[0].split()
+        else:
+            chosen = words[:max_words]
+    # Trim any trailing dangling preposition/conjunction/article so it never ends on "right before."
+    while len(chosen) > 6 and chosen[-1].rstrip(",").lower() in DANGLING_END_WORDS:
+        chosen.pop()
+    return sanitize_spoken_sentence(" ".join(chosen).rstrip(","))
+
+
+def polish_story_beats(
+    *,
+    key: str,
+    topic: str,
+    lane: str,
+    video_format: str,
+    verified: list[dict],
+    sentences: list[str],
+    issues: list[str],
+) -> list[str]:
+    """Run an executive documentary Story Editor pass to ensure smooth narrative cohesion and zero cut-off fragments."""
+    beats_payload = [
+        {
+            "beat": i + 1,
+            "role": (
+                ["THE HOOK (7-10 words)", "THE EVIDENCE (11-15 words)", "THE TWIST OR STAKES (11-15 words)", "THE PAYOFF (11-15 words)"][i]
+                if video_format == "short" and len(sentences) == 4
+                else f"Beat {i + 1}"
+            ),
+            "draft_sentence": sent,
+            "verified_source_excerpt": v["target_text"],
+        }
+        for i, (sent, v) in enumerate(zip(sentences, verified))
+    ]
+    issues_text = "\n".join(f"- {iss}" for iss in issues) if issues else "- None flagged automatically; polish for maximum spoken flow, intrigue, and cohesion."
+    editor_prompt = f"""You are the Executive Documentary Story Editor for 2moroBrief ("Unexplained files. Frontier tech.").
+Review and polish this {len(sentences)}-beat {video_format.upper()} script about "{topic}" ({lane} lane) so it reads aloud as ONE seamless, gripping documentary mini-story — NOT disconnected headlines.
+
+CURRENT DRAFT BEATS & THEIR VERIFIED EXCERPTS:
+{json.dumps(beats_payload, indent=2)}
+
+DETECTED ISSUES TO FIX:
+{issues_text}
+
+STORYTELLING RULES (NON-NEGOTIABLE):
+1. Every beat MUST flow directly out of the previous beat using natural spoken cause-and-effect bridges (e.g., "Inside those records,", "New sensors caught", "But", "Yet", "Now,"). NEVER use robotic jumps like "Meanwhile" or "Now an".
+2. Beat 1 (THE HOOK) MUST grab attention immediately with mystery, stakes, or a startling breakthrough — NEVER a flat negative statement like "lawmakers are not bringing...".
+3. Beat {len(sentences)} (THE PAYOFF) MUST be a 100% COMPLETE grammatical English sentence with a punchy takeaway — NEVER trail off mid-clause or end on a preposition/conjunction like "right before.", "because.", "while.", or "and.".
+4. STRICT FACTUAL GROUNDING: Each polished `spoken_sentence` MUST share at least 3 exact content words (same word stems) with its own `verified_source_excerpt` above. NEVER invent facts not supported by that excerpt.
+5. STRICT SPEECH PUNCTUATION: Plain English ONLY. ONE single sentence per beat (only ONE period at the very end). NO digits (write "two thousand twenty six" or "eleven" in words), NO hyphens, NO colons, NO semicolons, NO dashes, NO question marks, NO exclamation marks.
+6. WORD BUDGET: {"Beat 1 = 7 to 10 words; Beats 2, 3, 4 = 11 to 15 words each." if video_format == "short" else "Beat 1 = 8 to 11 words; Beats 2+ = 14 to 20 words each."}
+
+Return ONLY valid JSON:
+{{"polished_sentences": ["sentence 1.", "sentence 2.", ...]}}"""
+    try:
+        resp = gemini_text_json(key, editor_prompt, temperature=0.25)
+        raw_polished = resp.get("polished_sentences") or []
+        if not isinstance(raw_polished, list) or len(raw_polished) != len(sentences):
+            return sentences
+        candidate_sents: list[str] = list(sentences)
+        excerpts = [v["target_text"] for v in verified]
+        for idx, (raw_s, orig_s, v) in enumerate(zip(raw_polished, sentences, verified)):
+            cand = sanitize_spoken_sentence(str(raw_s))
+            shared = pipeline._content_stems(cand) & pipeline._content_stems(v["target_text"])
+            if len(shared) < 2:
+                continue
+            test_before = list(candidate_sents)
+            test_after = list(candidate_sents)
+            test_after[idx] = cand
+            beat_prefix = f"Beat {idx + 1}"
+            before_beat_issues = [x for x in validate_story_coherence(test_before, excerpts, video_format=video_format) if x.startswith(beat_prefix)]
+            after_beat_issues = [x for x in validate_story_coherence(test_after, excerpts, video_format=video_format) if x.startswith(beat_prefix)]
+            if len(after_beat_issues) <= len(before_beat_issues) or not after_beat_issues:
+                candidate_sents[idx] = cand
+        print(f"  [STORY EDITOR] Polished {len(candidate_sents)} beats (issues {len(issues)} -> {len(validate_story_coherence(candidate_sents, excerpts, video_format=video_format))})", flush=True)
+        return candidate_sents
+    except Exception as exc:
+        print(f"  [STORY EDITOR WARN] Keeping draft script: {exc}", flush=True)
+        return sentences
 
 
 def compose_fallback_thumbnail(
@@ -1389,6 +1710,7 @@ def build_production_package(
 
     max_per_dom = 3 if video_format == "longform" else 1
     probe_target = needed_captures + 4
+    probe_topic_hint = chosen_dossier_topic or lane
     print(f"Probing single-topic candidates to verify up to {probe_target} live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
     verified_pool = probe_verified_passages(
         candidates[:45],
@@ -1396,6 +1718,7 @@ def build_production_package(
         lane=lane,
         max_per_domain=max_per_dom,
         max_per_url=1,
+        topic_hint=probe_topic_hint,
     )
     if len(verified_pool) < min_captures:
         verified_pool = probe_verified_passages(
@@ -1404,6 +1727,7 @@ def build_production_package(
             lane=lane,
             max_per_domain=4,
             max_per_url=1,
+            topic_hint=probe_topic_hint,
         )
     if len(verified_pool) < min_captures and fallback_candidates:
         verified_pool = probe_verified_passages(
@@ -1412,6 +1736,7 @@ def build_production_package(
             lane=lane,
             max_per_domain=max(max_per_dom, 3),
             max_per_url=1,
+            topic_hint=probe_topic_hint,
         )
     if len(verified_pool) < min_captures:
         raise RuntimeError(f"Only verified {len(verified_pool)}/{min_captures} live passages.")
@@ -1500,9 +1825,26 @@ def _execute_authored_attempt(
     ]
 
     word_guidance = (
-        "LONG-FORM SINGLE-MYSTERY DEEP DIVE (2.5 to 3.5 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 15 to 20 words each (crisp documentary pace under 7.5 seconds per sentence), structured across 3 clear documentary chapters."
+        "LONG-FORM SINGLE-MYSTERY DEEP DIVE (2.5 to 3.5 minutes): Focus the ENTIRE documentary on ONE single mystery, declassified case, or frontier breakthrough — NEVER bundle multiple unrelated stories into one video. Beat 1 (opening hook) must be 8 to 11 words; Beats 2 through the end should be 15 to 20 words each (crisp documentary pace under 7.5 seconds per sentence), structured across 3 clear documentary chapters with smooth causal transitions between every beat."
         if video_format == "longform"
-        else "HIGH-RETENTION LOOPING SHORT (24 to 30 seconds): Beat 1 (opening hook) MUST be 7 to 9 words maximum — immediate curiosity pattern interrupt! Beats 2 and 3 must be 11 to 14 words each; Beat 4 (closer) must be 10 to 14 words ending with a punchy open-loop thought that flows naturally back into Beat 1's opening mystery for seamless Shorts rewatches (using a period, not a question mark)."
+        else (
+            "COHESIVE 4-BEAT DOCUMENTARY SHORT (25 to 30 seconds — ONE continuous story, NOT 4 disconnected headlines):\n"
+            "     • You MAY reorder the 4 `capture_id`s into the strongest dramatic arc (every `capture_id` must appear ONCE).\n"
+            "     • Beat 1 (THE HOOK, 7 to 10 words): Drop straight into the mystery, anomaly, or breakthrough with immediate curiosity. NEVER start with a flat negative statement like 'lawmakers are not bringing...'.\n"
+            "     • Beat 2 (THE EVIDENCE, 11 to 15 words): Bridge naturally out of Beat 1 ('Inside those records,', 'New sensors captured', 'That breakthrough came when') with the concrete proof or mechanism.\n"
+            "     • Beat 3 (THE TWIST OR STAKES, 11 to 15 words): Escalate tension with the surprising obstacle, number, or contradiction ('But', 'Yet', 'Even more striking,').\n"
+            "     • Beat 4 (THE PAYOFF, 11 to 15 words): Deliver a 100% COMPLETE, resonant closing sentence that resolves the story with a lingering takeaway or subtle callback to Beat 1. NEVER cut off mid-clause or end on a dangling preposition/conjunction like 'right before.', 'because.', 'while.', or 'and.'!"
+        )
+    )
+    order_instruction = (
+        f"VERIFIED SOURCES (use ALL {len(sources_table)} once each; you MAY reorder their `capture_id`s into the strongest documentary narrative arc, 1 sentence per source):"
+        if video_format == "short"
+        else f"VERIFIED SOURCES (use ALL {len(sources_table)} in order, 1 sentence per source):"
+    )
+    order_rule = (
+        f"2. `beats` array MUST have EXACTLY {len(sources_table)} items, using EVERY `capture_id` from the table above ONCE, ordered into the strongest Hook -> Evidence -> Twist -> Payoff story arc."
+        if video_format == "short"
+        else f"2. `beats` array MUST have EXACTLY {len(sources_table)} items in the same order as the sources above."
     )
     title_guidance = (
         "Single-mystery curiosity-gap YouTube title (max 68 characters, NO hashtags inside title, NO 'Topic A, Topic B & Topic C' lists, NO angle brackets). NEVER use Shorts-feed throttle trigger words like MKUltra, mind control, torture, LSD, murder, or suicide in titles — frame declassified records around curiosity and official archives."
@@ -1523,15 +1865,16 @@ def _execute_authored_attempt(
 Create a cohesive, high-retention {video_format.upper()} video in the `{lane}` lane about ONE focused topic ({chosen_dossier_topic or lane}) using ONLY the {len(sources_table)} live-verified sources below.
 {insights_block}
 
-VERIFIED SOURCES (use ALL {len(sources_table)} in order, 1 sentence per source):
+{order_instruction}
 {json.dumps(sources_table, indent=2)}
 
 HARD RULES:
 1. Return ONLY valid JSON matching the schema below.
-2. `beats` array MUST have EXACTLY {len(sources_table)} items in the same order as the sources above.
+{order_rule}
 3. For each beat:
-   - `spoken_sentence`: Plain English ONLY. NO digits (write "seven hundred" not "700"), NO hyphens, NO colons, NO dashes, NO question marks, NO parentheses. ONLY letters, spaces, commas, periods, and apostrophes.
+   - `spoken_sentence`: Plain English ONLY. ONE single complete sentence per beat (only ONE period at the very end). NO digits (write "seven hundred" not "700"), NO hyphens, NO colons, NO dashes, NO question marks, NO parentheses. ONLY letters, spaces, commas, periods, and apostrophes.
    - CRITICAL: `spoken_sentence` MUST share at least 3 exact content words from that beat's `verified_verbatim_sentence` so factual grounding and shot relevance pass 100%.
+   - NEVER use robotic disconnected transitions like "Meanwhile" or "Now an" — make every beat connect directly to the previous beat like one spoken mini-documentary.
    - {word_guidance}
    - `claim`: 1-sentence factual claim matching the source excerpt.
    - `sourceLabel`: Short uppercase publisher label (e.g. "NASA", "BBC NEWS", "U.S. NATIONAL ARCHIVES").
@@ -1583,18 +1926,34 @@ JSON SCHEMA:
     if len(beats) != len(verified):
         raise RuntimeError(f"Gemini returned {len(beats)} beats for {len(verified)} verified sources.")
 
-    # Enforce speech punctuation + >=2 shared content stems per beat
+    # Honor Gemini's narrative arc reordering when every capture_id is a valid 1:1 permutation
+    verified, beats = reorder_verified_for_beats(verified, beats)
+
+    # Enforce speech punctuation + >=2 shared content stems per beat (without mid-clause chop-offs)
     sentences: list[str] = []
     for idx, (beat, v) in enumerate(zip(beats, verified)):
         sent = sanitize_spoken_sentence(beat["spoken_sentence"])
         shared = pipeline._content_stems(sent) & pipeline._content_stems(v["target_text"])
         if len(shared) < 2:
-            # Auto-repair using verbatim words from the verified source text
-            clean_src = sanitize_spoken_sentence(v["target_text"])
-            words = clean_src.split()[:15]
-            sent = sanitize_spoken_sentence(" ".join(words))
+            sent = _safe_grounding_fallback(v["target_text"], max_words=15 if video_format == "short" else 19)
         sentences.append(sent)
         beat["spoken_sentence"] = sent
+
+    # Executive Story Editor Polish: always polish Shorts for narrative arc cohesion; polish Long-Form if issues flagged
+    excerpts = [v["target_text"] for v in verified]
+    coherence_issues = validate_story_coherence(sentences, excerpts, video_format=video_format)
+    if video_format == "short" or coherence_issues:
+        sentences = polish_story_beats(
+            key=key,
+            topic=chosen_dossier_topic or plan.get("title") or lane,
+            lane=lane,
+            video_format=video_format,
+            verified=verified,
+            sentences=sentences,
+            issues=coherence_issues,
+        )
+        for beat, sent in zip(beats, sentences):
+            beat["spoken_sentence"] = sent
 
     today_str = date.today().isoformat()
     slug_base = re.sub(r"[^a-z0-9-]+", "-", str(plan.get("slug") or f"{lane}-dossier").lower()).strip("-")[:42]
