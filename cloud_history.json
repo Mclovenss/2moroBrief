@@ -445,6 +445,29 @@
         "gimbal_sphere_uap.png",
         "voyager_probe.png"
       ]
+    },
+    {
+      "date": "2026-11-30",
+      "slot": "midday_longform",
+      "format": "short",
+      "lane": "uap",
+      "dossier_topic": "Interstellar Object Oumuamua and Alien Probe Theories",
+      "slug": "2026-11-30_oumuamua-alien-probe-secrets-r2",
+      "title": "The Search for Interstellar Probes and Alien Worlds",
+      "video_id": "oieeveeMAdM",
+      "url": "https://youtube.com/watch?v=oieeveeMAdM",
+      "privacy": "public",
+      "urls": [
+        "https://science.nasa.gov/image-article/apod-2026-november-29-barnard-68-dark-molecular-cloud/",
+        "https://www.nasa.gov/news-release/nasa-science-cargo-launch-aboard-northrop-grumman-crs-25/",
+        "https://science.nasa.gov/earth/earth-observatory/shivelyuch-socked-in/",
+        "https://www.sciencedaily.com/releases/2026/11/261124055901.htm"
+      ],
+      "cutouts": [
+        "oumuamua_asteroid.png",
+        "blackbird_sr71.png",
+        "groom_lake_map.png"
+      ]
     }
   ]
 }
