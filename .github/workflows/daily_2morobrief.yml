@@ -2,14 +2,14 @@ name: 2moroBrief Daily Cloud Autopilot
 
 on:
   schedule:
-    # Mountain Time (UTC-7): 3 Shorts + 1 Long-Form every day
+    # Mountain Time (UTC-7): 4 daily slots (Shorts Mon-Sat, Sunday 11 AM MT Long-Form 16:9)
     # 7:00 AM MT -> 14:00 UTC (Short: uap / supernatural)
     - cron: '0 14 * * *'
-    # 11:00 AM MT -> 18:00 UTC (Long-Form 16:9: rotating all 5 lanes)
+    # 11:00 AM MT -> 18:00 UTC (Mon-Sat Short; Sunday 16:9 Long-Form)
     - cron: '0 18 * * *'
     # 3:00 PM MT -> 22:00 UTC (Short: conspiracy / scifi)
     - cron: '0 22 * * *'
-    # 7:00 PM MT -> 02:00 UTC (Short: tech / uap)
+    # 7:00 PM MT -> 02:00 UTC (Short: tech / uap + Sunday evening 48h rescue)
     - cron: '0 2 * * *'
 
   workflow_dispatch:
@@ -61,7 +61,7 @@ concurrency:
 jobs:
   produce-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
 
     steps:
       - name: Checkout repository
@@ -82,7 +82,7 @@ jobs:
       - name: Install FFmpeg and system Chromium libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg espeak-ng libsndfile1 fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg espeak-ng libsndfile1 fonts-dejavu-core fonts-liberation
 
       - name: Cache Python production + Kokoro/Wav2Vec2 runtime and model weights
         id: cache-py
@@ -131,6 +131,7 @@ jobs:
 
       - name: Run pipeline doctor & YouTube auth check
         env:
+          PYTHONWARNINGS: ignore::FutureWarning
           FFMPEG_PATH: /usr/bin/ffmpeg
           KOKORO_PYTHON: ${{ github.workspace }}/.venv/bin/python
           ALIGNMENT_PYTHON: ${{ github.workspace }}/.venv/bin/python
@@ -139,8 +140,16 @@ jobs:
           .venv/bin/python pipeline.py doctor
           .venv/bin/python pipeline.py youtube-auth
 
+      - name: Refresh live YouTube Analytics retention insights
+        if: github.event.schedule == '0 14 * * *' || github.event.inputs.slot == 'morning_short'
+        env:
+          PYTHONWARNINGS: ignore::FutureWarning
+        run: |
+          .venv/bin/python scripts/analytics_coach.py || echo "[WARN] analytics_coach skipped (non-fatal)"
+
       - name: Run 2moroBrief Cloud Autopilot
         env:
+          PYTHONWARNINGS: ignore::FutureWarning
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FFMPEG_PATH: /usr/bin/ffmpeg
           KOKORO_PYTHON: ${{ github.workspace }}/.venv/bin/python
@@ -151,7 +160,9 @@ jobs:
         run: |
           SLOT="${{ github.event.inputs.slot }}"
           PRIVACY="${{ github.event.inputs.privacy }}"
+          IS_SCHEDULED="false"
           if [ -z "$SLOT" ]; then
+            IS_SCHEDULED="true"
             case "${{ github.event.schedule }}" in
               "0 14 * * *") SLOT="morning_short" ;;
               "0 18 * * *") SLOT="midday_longform" ;;
@@ -164,6 +175,9 @@ jobs:
             PRIVACY="public"
           fi
           ARGS="--slot $SLOT --privacy $PRIVACY"
+          if [ "$IS_SCHEDULED" = "true" ]; then
+            ARGS="$ARGS --skip-if-published"
+          fi
           if [ -n "${{ github.event.inputs.format }}" ] && [ "${{ github.event.inputs.format }}" != "auto" ]; then
             ARGS="$ARGS --format ${{ github.event.inputs.format }}"
           fi
@@ -171,7 +185,22 @@ jobs:
             ARGS="$ARGS --lane ${{ github.event.inputs.lane }}"
           fi
           echo "Running autopilot with: $ARGS"
-          .venv/bin/python scripts/cloud_autopilot.py $ARGS
+          if ! .venv/bin/python scripts/cloud_autopilot.py $ARGS; then
+            echo "[RETRY] Attempt 1 failed; retrying once in 45 seconds..."
+            sleep 45
+            .venv/bin/python scripts/cloud_autopilot.py $ARGS
+          fi
+
+      - name: Weekly 48h underperformer title & thumbnail rescue (Sunday evening)
+        if: success() && github.event.schedule == '0 2 * * *' && github.event.inputs.privacy != 'dry_run'
+        env:
+          PYTHONWARNINGS: ignore::FutureWarning
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          # 02:00 UTC Monday = 7:00 PM MT Sunday
+          if [ "$(date -u +%u)" = "1" ]; then
+            .venv/bin/python scripts/rescue_underperformers.py --max-rescues 2 || echo "[WARN] underperformer rescue skipped (non-fatal)"
+          fi
 
       - name: Persist published history to prevent duplicate topics
         if: success() && github.event.inputs.privacy != 'dry_run'
@@ -181,8 +210,10 @@ jobs:
           if ! git diff --quiet cloud_history.json; then
             git add cloud_history.json
             git commit -m "chore(cloud): record published video in cloud_history.json [skip ci]"
-            git pull --rebase origin main
-            git push origin main
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && break
+              sleep 5
+            done
           fi
 
       - name: Upload preview contact sheet and run logs artifact
