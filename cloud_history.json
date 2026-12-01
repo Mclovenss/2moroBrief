@@ -514,6 +514,29 @@
         "linux_shield.png",
         "humanoid_robot_hand.png"
       ]
+    },
+    {
+      "date": "2026-12-01",
+      "slot": "morning_short",
+      "format": "short",
+      "lane": "supernatural",
+      "dossier_topic": "The 1908 Tunguska Explosion Mystery in Siberia",
+      "slug": "2026-12-01_tunguska-siberia-mystery-unveiled",
+      "title": "The Tunguska Explosion Mystery Explained",
+      "video_id": "1awUiqEKilM",
+      "url": "https://youtube.com/watch?v=1awUiqEKilM",
+      "privacy": "public",
+      "urls": [
+        "https://www.livescience.com/planet-earth/weird-optical-illusion-transforms-snow-covered-grand-canyon-into-a-towering-ridge-earth-from-space",
+        "https://www.livescience.com/animals/birds/it-was-evolution-in-a-garbage-bag-how-a-box-of-dead-starlings-began-to-unravel-the-secret-to-their-extraordinary-success",
+        "https://www.smithsonianmag.com/travel/discover-the-wonders-of-norway-180989881/",
+        "https://www.livescience.com/archaeology/ajax-was-a-legendary-trojan-war-hero-have-archaeologists-found-his-tomb"
+      ],
+      "cutouts": [
+        "europa_ice_moon.png",
+        "ancient_monolith_stone.png",
+        "reel_tape_recorder.png"
+      ]
     }
   ]
 }
