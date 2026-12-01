@@ -532,9 +532,23 @@ def get_package_detail(bucket: str, slug: str) -> dict | None:
     yt_url = receipt.get("url") or hist_row.get("url") or (f"https://youtube.com/watch?v={video_id}" if video_id else None)
     sentences = pipeline.split_sentences(brief.get("script") or "") if brief.get("script") else []
     sources = brief.get("sources") or []
+    timing_raw = _read_json(pkg / "shot_timing.json", None)
+    beat_durs: list[float] = []
+    if isinstance(timing_raw, list):
+        beat_durs = [float(r.get("dur") or r.get("duration") or 0) for r in timing_raw if isinstance(r, dict)]
+    elif isinstance(timing_raw, dict) and isinstance(timing_raw.get("shots"), list):
+        beat_durs = [float(r.get("dur") or r.get("duration") or 0) for r in timing_raw["shots"] if isinstance(r, dict)]
+    if not beat_durs and isinstance(brief.get("shots"), list):
+        beat_durs = [float(s.get("duration") or 0) for s in brief["shots"] if isinstance(s, dict) and s.get("type") != "outro"]
+
     beats = []
+    cursor_sec = 0.0
     for i, sent in enumerate(sentences):
         src = sources[i] if i < len(sources) else {}
+        dur = beat_durs[i] if i < len(beat_durs) and beat_durs[i] > 0 else 0.0
+        start_s = round(cursor_sec, 2) if dur > 0 else None
+        end_s = round(cursor_sec + dur, 2) if dur > 0 else None
+        cursor_sec += dur
         beats.append({
             "index": i + 1,
             "sentence": sent,
@@ -543,6 +557,9 @@ def get_package_detail(bucket: str, slug: str) -> dict | None:
             "url": src.get("url", ""),
             "excerpt": src.get("excerpt", ""),
             "claim": src.get("claim", ""),
+            "start_sec": start_s,
+            "end_sec": end_s,
+            "duration_sec": round(dur, 2) if dur > 0 else None,
         })
 
     return {
@@ -1584,6 +1601,21 @@ class HubHandler(BaseHTTPRequestHandler):
             try:
                 res = toggle_windows_task(str(body.get("name") or ""), bool(body.get("enable")))
                 self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        if path == "/api/schedule/toggle-all":
+            try:
+                enable = bool(body.get("enable"))
+                tasks = get_windows_schedule()
+                toggled = []
+                for t in tasks:
+                    name = str(t.get("name") or "")
+                    if re.fullmatch(r"2moroBrief_[A-Za-z0-9_]+", name):
+                        toggle_windows_task(name, enable)
+                        toggled.append(name)
+                self._send_json({"ok": True, "enabled": enable, "tasks": toggled})
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=400)
             return

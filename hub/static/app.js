@@ -71,6 +71,166 @@
     return `<span class="badge ${cls}">${esc(label)}</span>`;
   }
 
+  function fmtTime(sec) {
+    if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return '';
+    const s = Math.max(0, Number(sec));
+    const m = Math.floor(s / 60);
+    const rem = (s % 60).toFixed(1).padStart(4, '0');
+    return `${m}:${rem}`;
+  }
+
+  function pacingInfo(text, beatIdx, isLong) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+    const estSec = (words / 2.9).toFixed(1);
+    const minW = beatIdx === 0 ? 7 : (isLong ? 12 : 10);
+    const maxW = beatIdx === 0 ? 12 : (isLong ? 22 : 17);
+    const ok = words >= minW && words <= maxW;
+    return { words, estSec, ok, label: `${words}w · ~${estSec}s` };
+  }
+
+  // In-App Media Lightbox
+  function openLightbox(src, title = 'Asset Preview', sub = '') {
+    const modal = $('#lightbox-modal');
+    if (!modal) return;
+    $('#lightbox-img').src = src;
+    $('#lightbox-title').textContent = title;
+    $('#lightbox-sub').textContent = sub;
+    $('#lightbox-open-raw').href = src;
+    modal.classList.remove('hidden');
+  }
+  function closeLightbox() {
+    const modal = $('#lightbox-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+  if ($('#btn-lightbox-close')) $('#btn-lightbox-close').addEventListener('click', closeLightbox);
+  if ($('#lightbox-modal')) {
+    $('#lightbox-modal').addEventListener('click', (e) => {
+      if (e.target === $('#lightbox-modal')) closeLightbox();
+    });
+  }
+
+  // Global Command Palette (Ctrl+K)
+  let cmdSelectedIdx = 0;
+  let cmdFilteredItems = [];
+
+  function buildCommandItems() {
+    const items = [
+      { group: 'Navigate', title: 'One-Click Studio', sub: 'Create videos & scan live breaking radar', run: () => switchTab('studio') },
+      { group: 'Navigate', title: 'Video Review Deck', sub: 'Watch HD renders, edit scripts & publish', run: () => switchTab('review') },
+      { group: 'Navigate', title: 'Autopilot & Analytics', sub: '4 daily slots, retention charts & rescue', run: () => switchTab('autopilot') },
+      { group: 'Navigate', title: 'Cutout Vault', sub: 'Browse & upload 1024px transparent props', run: () => switchTab('cutouts') },
+      { group: 'Preset', title: 'Load Preset: Breaking Tech Short (48h)', sub: 'Short 9:16 · Tech · 48h Breaking', run: () => { switchTab('studio'); applyPreset('tech_short'); } },
+      { group: 'Preset', title: 'Load Preset: Space / Sci-Fi Short (48h)', sub: 'Short 9:16 · Sci-Fi · 48h Breaking', run: () => { switchTab('studio'); applyPreset('scifi_short'); } },
+      { group: 'Preset', title: 'Load Preset: Declassified UAP Dossier', sub: 'Short 9:16 · UAP · Archival', run: () => { switchTab('studio'); applyPreset('uap_dossier'); } },
+      { group: 'Preset', title: 'Load Preset: 16:9 Investigative Deep Dive', sub: 'Long-Form 16:9 · FOIA · Archival', run: () => { switchTab('studio'); applyPreset('deep_dive'); } },
+      { group: 'Action', title: 'Refresh Live YouTube Analytics', sub: 'Pull latest views & retention insights', run: () => triggerAction('/api/actions/refresh-analytics', 'Refreshing live YouTube Analytics...') },
+      { group: 'Action', title: 'Preview 48h Underperformer Rescue (Dry Run)', sub: 'Check stalled videos without applying', run: () => triggerAction('/api/actions/rescue', 'Previewing 48h Rescue candidates (Dry Run)...', { dry_run: true }) },
+      { group: 'Action', title: 'Clean Disk (14-Day Hygiene)', sub: 'Prune old draft folders safely', run: () => triggerAction('/api/actions/hygiene', 'Running 14-day disk hygiene...') },
+    ];
+    for (const v of state.videos.slice(0, 35)) {
+      items.push({
+        group: 'Video',
+        title: v.title,
+        sub: `${v.date} · ${v.lane.toUpperCase()} · ${v.format === 'longform' ? '16:9' : '9:16'} · ${v.status.replace(/_/g, ' ')}`,
+        run: () => { switchTab('review'); selectVideo(v.bucket, v.slug); },
+      });
+    }
+    return items;
+  }
+
+  function renderCmdResults() {
+    const q = ($('#cmd-search-input').value || '').trim().toLowerCase();
+    const all = buildCommandItems();
+    cmdFilteredItems = q
+      ? all.filter((it) => it.title.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.group.toLowerCase().includes(q)).slice(0, 14)
+      : all.slice(0, 12);
+    cmdSelectedIdx = Math.min(cmdSelectedIdx, Math.max(0, cmdFilteredItems.length - 1));
+    const box = $('#cmd-results');
+    if (!cmdFilteredItems.length) {
+      box.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">No matching commands or videos.</div>`;
+      return;
+    }
+    box.innerHTML = cmdFilteredItems.map((it, i) => `
+      <button class="cmd-row ${i === cmdSelectedIdx ? 'selected' : ''}" data-cmd-idx="${i}">
+        <div style="min-width:0;">
+          <div class="cmd-row-title">${esc(it.title)}</div>
+          <div class="cmd-row-sub">${esc(it.sub)}</div>
+        </div>
+        <span class="badge badge-draft">${esc(it.group)}</span>
+      </button>
+    `).join('');
+    box.querySelectorAll('[data-cmd-idx]').forEach((b) => b.addEventListener('click', () => {
+      const picked = cmdFilteredItems[Number(b.dataset.cmdIdx)];
+      closeCmdPalette();
+      if (picked) picked.run();
+    }));
+  }
+
+  function openCmdPalette() {
+    const modal = $('#cmd-palette');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    $('#cmd-search-input').value = '';
+    cmdSelectedIdx = 0;
+    renderCmdResults();
+    setTimeout(() => $('#cmd-search-input').focus(), 10);
+  }
+  function closeCmdPalette() {
+    const modal = $('#cmd-palette');
+    if (modal) modal.classList.add('hidden');
+  }
+  if ($('#btn-open-cmd')) $('#btn-open-cmd').addEventListener('click', openCmdPalette);
+  if ($('#cmd-palette')) {
+    $('#cmd-palette').addEventListener('click', (e) => {
+      if (e.target === $('#cmd-palette')) closeCmdPalette();
+    });
+  }
+  if ($('#cmd-search-input')) {
+    $('#cmd-search-input').addEventListener('input', () => { cmdSelectedIdx = 0; renderCmdResults(); });
+    $('#cmd-search-input').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        cmdSelectedIdx = (cmdSelectedIdx + 1) % Math.max(1, cmdFilteredItems.length);
+        renderCmdResults();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        cmdSelectedIdx = (cmdSelectedIdx - 1 + Math.max(1, cmdFilteredItems.length)) % Math.max(1, cmdFilteredItems.length);
+        renderCmdResults();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const picked = cmdFilteredItems[cmdSelectedIdx];
+        closeCmdPalette();
+        if (picked) picked.run();
+      } else if (e.key === 'Escape') {
+        closeCmdPalette();
+      }
+    });
+  }
+
+  // Global Keyboard Shortcuts
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('#cmd-palette') && !$('#cmd-palette').classList.contains('hidden')) closeCmdPalette();
+      else openCmdPalette();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeCmdPalette();
+      closeLightbox();
+      return;
+    }
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === '1') switchTab('studio');
+    else if (e.key === '2') switchTab('review');
+    else if (e.key === '3') switchTab('autopilot');
+    else if (e.key === '4') switchTab('cutouts');
+    else if (state.tab === 'review' && (e.key === 'j' || e.key === 'k')) {
+      stepSelectedVideo(e.key === 'j' ? 1 : -1);
+    }
+  });
+
   // Navigation
   function switchTab(tab) {
     state.tab = tab;
@@ -128,18 +288,21 @@
     mystery_short: { format: 'short', lane: 'supernatural', freshness: 'breaking_7d', mode: 'draft', label: 'Unexplained Mystery Short (7d)' },
     deep_dive: { format: 'longform', lane: 'conspiracy', freshness: 'archival', mode: 'draft', label: '16:9 Investigative Deep Dive' },
   };
+  function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    setFormValue('grp-format', 'format', p.format);
+    setFormValue('grp-lane', 'lane', p.lane);
+    setFormValue('grp-freshness', 'freshness', p.freshness);
+    setFormValue('grp-mode', 'mode', p.mode);
+    scanRadar(false);
+    toast(`Preset loaded: ${p.label}`);
+  }
   if ($('#preset-bar')) {
     $('#preset-bar').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-preset]');
       if (!btn) return;
-      const p = PRESETS[btn.dataset.preset];
-      if (!p) return;
-      setFormValue('grp-format', 'format', p.format);
-      setFormValue('grp-lane', 'lane', p.lane);
-      setFormValue('grp-freshness', 'freshness', p.freshness);
-      setFormValue('grp-mode', 'mode', p.mode);
-      scanRadar(false);
-      toast(`Preset loaded: ${p.label}`);
+      applyPreset(btn.dataset.preset);
     });
   }
 
@@ -667,6 +830,21 @@
   });
 
   // Video Review Deck
+  let lastFilteredVideos = [];
+
+  function stepSelectedVideo(delta) {
+    if (!lastFilteredVideos.length) return;
+    const curIdx = state.selectedVideo
+      ? lastFilteredVideos.findIndex((v) => v.slug === state.selectedVideo.slug && v.bucket === state.selectedVideo.bucket)
+      : -1;
+    const nextIdx = Math.max(0, Math.min(lastFilteredVideos.length - 1, (curIdx < 0 ? 0 : curIdx) + delta));
+    const target = lastFilteredVideos[nextIdx];
+    if (target) {
+      state.editingScript = false;
+      selectVideo(target.bucket, target.slug);
+    }
+  }
+
   async function loadVideos() {
     try {
       const data = await api('/api/videos');
@@ -684,14 +862,28 @@
   function renderVideoList() {
     const q = ($('#inp-video-search').value || '').toLowerCase();
     const filter = $('#sel-video-filter').value;
+    const laneFilter = $('#sel-video-lane') ? $('#sel-video-lane').value : 'all';
+    const sortBy = $('#sel-video-sort') ? $('#sel-video-sort').value : 'newest';
+
     const filtered = state.videos.filter((v) => {
       if (q && !(v.title.toLowerCase().includes(q) || v.slug.toLowerCase().includes(q) || v.lane.toLowerCase().includes(q))) return false;
+      if (laneFilter !== 'all' && v.lane !== laneFilter) return false;
       if (filter === 'all') return true;
       if (filter === 'short' || filter === 'longform') return v.format === filter;
       if (filter === 'live_private') return v.status === 'live_private' || v.status === 'live_unlisted';
       return v.status === filter;
     });
 
+    if (sortBy === 'ready') {
+      const rank = { ready_to_publish: 0, draft_rendered: 1, live_private: 2, live_unlisted: 3, live_public: 4, failed: 5 };
+      filtered.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || b.mtime - a.mtime);
+    } else if (sortBy === 'longest') {
+      filtered.sort((a, b) => (b.duration_sec || 0) - (a.duration_sec || 0));
+    } else if (sortBy === 'beats') {
+      filtered.sort((a, b) => (b.beat_count || 0) - (a.beat_count || 0));
+    }
+
+    lastFilteredVideos = filtered;
     const el = $('#video-list');
     if (!filtered.length) {
       el.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;">No videos match this filter.</div>`;
@@ -723,6 +915,8 @@
 
   $('#inp-video-search').addEventListener('input', renderVideoList);
   $('#sel-video-filter').addEventListener('change', renderVideoList);
+  if ($('#sel-video-lane')) $('#sel-video-lane').addEventListener('change', renderVideoList);
+  if ($('#sel-video-sort')) $('#sel-video-sort').addEventListener('change', renderVideoList);
   $('#btn-reload-videos').addEventListener('click', loadVideos);
 
   async function selectVideo(bucket, slug) {
@@ -780,9 +974,19 @@
       `;
 
       tabBody = coherenceBanner + editBar + (d.beats.length
-        ? d.beats.map((b, idx) => `
-            <div class="beat-card">
-              <div class="beat-num">Beat ${b.index} &middot; ${esc(b.publisher || 'SOURCE')} ${b.date ? `(${esc(b.date)})` : ''}</div>
+        ? d.beats.map((b, idx) => {
+            const hasTime = b.start_sec !== null && b.start_sec !== undefined;
+            const timeLabel = hasTime ? `${fmtTime(b.start_sec)} – ${fmtTime(b.end_sec)}` : '';
+            const pi = pacingInfo(b.sentence, idx, isLong);
+            return `
+            <div class="beat-card ${hasTime && !state.editingScript ? 'seekable' : ''}" data-beat-card="${idx}" ${hasTime ? `data-seek="${b.start_sec}" data-end="${b.end_sec}"` : ''}>
+              <div class="beat-head-row">
+                <div class="beat-num">Beat ${b.index} &middot; ${esc(b.publisher || 'SOURCE')} ${b.date ? `(${esc(b.date)})` : ''}</div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${state.editingScript ? `<span class="pacing-meter ${pi.ok ? 'ok' : 'warn'}" data-pacing-badge="${idx}">${pi.label}</span>` : ''}
+                  ${timeLabel ? `<span class="beat-time-pill" title="Click beat to seek video">▶ ${esc(timeLabel)}</span>` : ''}
+                </div>
+              </div>
               ${state.editingScript
                 ? `<textarea class="textarea" data-beat-edit="${idx}" style="min-height:66px;margin:8px 0;">${esc(b.sentence)}</textarea>`
                 : `<div class="beat-spoken">"${esc(b.sentence)}"</div>`}
@@ -791,7 +995,8 @@
                 ${b.url ? `<div style="margin-top:4px;"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div>` : ''}
               </div>
             </div>
-          `).join('')
+          `;
+          }).join('')
         : `<div style="color:var(--muted);">No script beats recorded.</div>`);
     } else if (state.inspectorTab === 'thumbnail') {
       const titleWords = (d.title || '').replace(/#[^\s]+/g, '').trim().split(/\s+/).filter(Boolean);
@@ -804,8 +1009,8 @@
       tabBody = `
         <div class="thumb-studio-grid">
           <div>
-            <div class="kpi-label" style="margin-bottom:8px;">Live Thumbnail Preview</div>
-            ${d.thumbnail_url ? `<a href="${esc(d.thumbnail_url)}?t=${cb}" target="_blank"><img id="thumb-live-img" src="${esc(d.thumbnail_url)}?t=${cb}" style="width:100%;border-radius:12px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">No thumbnail yet</div>'}
+            <div class="kpi-label" style="margin-bottom:8px;">Live Thumbnail Preview (click to zoom)</div>
+            ${d.thumbnail_url ? `<img id="thumb-live-img" class="lb-trigger" data-lb-src="${esc(d.thumbnail_url)}?t=${cb}" data-lb-title="${esc(d.title)}" data-lb-sub="Broadcast Thumbnail (${isLong ? '1920x1080' : '1080x1920'})" src="${esc(d.thumbnail_url)}?t=${cb}" style="width:100%;border-radius:12px;border:1px solid var(--border);cursor:zoom-in;" />` : '<div style="color:var(--muted);">No thumbnail yet</div>'}
           </div>
           <div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -874,7 +1079,7 @@
         const imgUrl = `/media/${d.bucket}/${encodeURIComponent(d.slug)}/cutouts/${encodeURIComponent(c.file)}?t=${cb}`;
         return `
           <div class="cutout-card">
-            <div class="cutout-stage"><a href="${esc(imgUrl)}" target="_blank"><img src="${esc(imgUrl)}" loading="lazy" /></a></div>
+            <div class="cutout-stage lb-trigger" data-lb-src="${esc(imgUrl)}" data-lb-title="Beat ${(c.shot ?? idx) + 1}: ${esc(c.subject || c.file)}" data-lb-sub="${esc(c.provenance || c.file)}"><img src="${esc(imgUrl)}" loading="lazy" /></div>
             <div class="cutout-meta">
               <div class="cutout-name">Beat ${(c.shot ?? idx) + 1}: ${esc(c.subject || c.file)}</div>
               <div style="font-size:11px;color:var(--muted);">${esc(c.narrationPhrase ? 'Trigger: "' + c.narrationPhrase + '"' : '')}</div>
@@ -900,10 +1105,10 @@
         </div>
         <div class="cutout-grid" style="margin-bottom:18px;">${cutCards || '<div style="color:var(--muted);">No cutouts declared.</div>'}</div>
         <div style="margin-bottom:18px;">
-          <div class="kpi-label" style="margin-bottom:6px;">Preview Contact Sheet</div>
-          ${d.contact_sheet_url ? `<a href="${esc(d.contact_sheet_url)}?t=${cb}" target="_blank"><img src="${esc(d.contact_sheet_url)}?t=${cb}" style="width:100%;max-width:720px;border-radius:10px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">Not generated</div>'}
+          <div class="kpi-label" style="margin-bottom:6px;">Preview Contact Sheet (click to zoom)</div>
+          ${d.contact_sheet_url ? `<img class="lb-trigger" data-lb-src="${esc(d.contact_sheet_url)}?t=${cb}" data-lb-title="Preview Contact Sheet" data-lb-sub="${esc(d.slug)}" src="${esc(d.contact_sheet_url)}?t=${cb}" style="width:100%;max-width:720px;border-radius:10px;border:1px solid var(--border);cursor:zoom-in;" />` : '<div style="color:var(--muted);">Not generated</div>'}
         </div>
-        ${d.previews.length ? `<div class="kpi-label" style="margin-bottom:8px;">Rendered Shot Stills (${d.previews.length})</div><div class="qc-grid">${d.previews.map((u) => `<a href="${esc(u)}?t=${cb}" target="_blank"><img src="${esc(u)}?t=${cb}" loading="lazy" /></a>`).join('')}</div>` : ''}
+        ${d.previews.length ? `<div class="kpi-label" style="margin-bottom:8px;">Rendered Shot Stills (${d.previews.length})</div><div class="qc-grid">${d.previews.map((u, pi) => `<img class="lb-trigger" data-lb-src="${esc(u)}?t=${cb}" data-lb-title="Shot Still #${pi + 1}" data-lb-sub="${esc(d.slug)}" src="${esc(u)}?t=${cb}" loading="lazy" style="cursor:zoom-in;" />`).join('')}</div>` : ''}
       `;
     }
 
@@ -911,20 +1116,27 @@
       <div class="player-stage">
         <div class="video-player-wrap ${isLong ? 'longform' : 'short'}">
           ${d.mp4_url
-            ? `<video controls preload="metadata" poster="${esc(d.thumbnail_url || '')}?t=${cb}" src="${esc(d.mp4_url)}?t=${cb}"></video>`
+            ? `<video id="review-video-player" controls preload="metadata" poster="${esc(d.thumbnail_url || '')}?t=${cb}" src="${esc(d.mp4_url)}?t=${cb}"></video>`
             : `<div style="padding:40px;color:var(--muted);">No rendered final.mp4 found.</div>`}
         </div>
         <div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-            ${statusBadge(d.video_id ? (d.privacy === 'public' ? 'live_public' : d.privacy === 'unlisted' ? 'live_unlisted' : 'live_private') : (d.bucket === 'final' ? 'ready_to_publish' : 'draft_rendered'))}
-            <span class="badge badge-lane">${esc(d.lane)}</span>
-            <span class="badge badge-draft">${esc(isLong ? 'Long-Form 16:9' : 'Short 9:16')}</span>
-            <span class="badge badge-draft">${esc(d.musicMood)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${statusBadge(d.video_id ? (d.privacy === 'public' ? 'live_public' : d.privacy === 'unlisted' ? 'live_unlisted' : 'live_private') : (d.bucket === 'final' ? 'ready_to_publish' : 'draft_rendered'))}
+              <span class="badge badge-lane">${esc(d.lane)}</span>
+              <span class="badge badge-draft">${esc(isLong ? 'Long-Form 16:9' : 'Short 9:16')}</span>
+              <span class="badge badge-draft">${esc(d.musicMood)}</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="btn-prev-vid" title="Previous video (K)">&larr; Prev</button>
+              <button class="btn btn-sm" id="btn-next-vid" title="Next video (J)">Next &rarr;</button>
+            </div>
           </div>
           <h2 style="margin:0 0 8px;font-size:20px;line-height:1.3;">${esc(d.title)}</h2>
           <div style="font-size:12px;color:var(--muted);margin-bottom:12px;font-family:var(--mono);overflow-wrap:anywhere;">${esc(d.slug)}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             ${publishControls}
+            ${d.youtube_url ? `<button class="btn btn-sm" id="btn-copy-yt">Copy Link</button>` : ''}
             <button class="btn btn-sm" id="btn-rerender-top">Re-Render MP4</button>
             <button class="btn btn-sm" id="btn-open-folder">Open Folder</button>
             <button class="btn btn-sm btn-danger" id="btn-delete-pkg">Delete</button>
@@ -932,6 +1144,7 @@
           <div style="font-size:12.5px;color:var(--muted);line-height:1.5;">
             <strong>Beats:</strong> ${d.beats.length} &nbsp;&middot;&nbsp;
             <strong>Cutouts:</strong> ${(d.cutouts || []).length}
+            ${d.mp4_url ? ' &nbsp;&middot;&nbsp; <span>Click any beat timestamp below to jump video</span>' : ''}
           </div>
         </div>
       </div>
@@ -946,6 +1159,54 @@
       <div>${tabBody}</div>
     `;
 
+    // Bind Lightbox triggers inside inspector
+    box.querySelectorAll('.lb-trigger').forEach((el) => el.addEventListener('click', () => {
+      openLightbox(el.dataset.lbSrc, el.dataset.lbTitle || 'Preview', el.dataset.lbSub || '');
+    }));
+
+    // Bind Beat-Synced Video Seek + Live Active Beat Highlight
+    const videoEl = $('#review-video-player');
+    if (videoEl) {
+      box.querySelectorAll('[data-beat-card][data-seek]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('a, textarea, button')) return;
+          videoEl.currentTime = Number(card.dataset.seek) || 0;
+          videoEl.play().catch(() => {});
+        });
+      });
+      videoEl.addEventListener('timeupdate', () => {
+        const t = videoEl.currentTime;
+        box.querySelectorAll('[data-beat-card][data-seek]').forEach((card) => {
+          const st = Number(card.dataset.seek);
+          const en = Number(card.dataset.end);
+          card.classList.toggle('beat-playing', t >= st && t < en);
+        });
+      });
+    }
+
+    // Bind live pacing counters during inline script edit
+    box.querySelectorAll('[data-beat-edit]').forEach((ta) => {
+      ta.addEventListener('input', () => {
+        const idx = Number(ta.dataset.beatEdit);
+        const badge = box.querySelector(`[data-pacing-badge="${idx}"]`);
+        if (!badge) return;
+        const pi = pacingInfo(ta.value, idx, isLong);
+        badge.textContent = pi.label;
+        badge.className = `pacing-meter ${pi.ok ? 'ok' : 'warn'}`;
+      });
+    });
+
+    if ($('#btn-prev-vid')) $('#btn-prev-vid').addEventListener('click', () => stepSelectedVideo(-1));
+    if ($('#btn-next-vid')) $('#btn-next-vid').addEventListener('click', () => stepSelectedVideo(1));
+    if ($('#btn-copy-yt')) {
+      $('#btn-copy-yt').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(d.youtube_url);
+          toast('Copied YouTube link!');
+        } catch (_) { toast('Could not copy link'); }
+      });
+    }
+
     // Bind subtabs
     box.querySelectorAll('.subtab-btn').forEach((b) => b.addEventListener('click', () => {
       state.inspectorTab = b.dataset.sub;
@@ -958,6 +1219,7 @@
         const res = await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/rerender`, { method: 'POST', body: '{}' });
         state.selectedJobId = res.job.id;
         toast(`Re-rendering ${d.slug}...`);
+        setPipelineExpanded(true);
         switchTab('studio');
         pollJobs();
       } catch (err) {
@@ -1172,6 +1434,7 @@
       });
       state.selectedJobId = res.job.id;
       toast(`Uploading (${privacy.toUpperCase()})...`);
+      setPipelineExpanded(true);
       switchTab('studio');
       await pollJobs();
     } catch (err) {
@@ -1188,29 +1451,41 @@
   };
 
   async function loadSchedule() {
-    const tb = $('#schedule-tbody');
+    const grid = $('#schedule-card-grid');
+    if (!grid) return;
     try {
       const data = await api('/api/schedule');
       const tasks = data.tasks || [];
-      $('#pill-sched-count').textContent = `${tasks.filter((t) => t.state === 'Ready' || t.state === 'Running').length}/${tasks.length} on`;
-      tb.innerHTML = tasks.map((t) => {
+      const activeCount = tasks.filter((t) => t.state === 'Ready' || t.state === 'Running').length;
+      $('#pill-sched-count').textContent = `${activeCount}/${tasks.length} on`;
+      if ($('#an-active-slots')) $('#an-active-slots').textContent = `${activeCount} / ${tasks.length}`;
+
+      grid.innerHTML = tasks.map((t) => {
         const isOn = t.state === 'Ready' || t.state === 'Running';
         const slot = SLOT_MAP[t.name] || 'morning_short';
+        const cleanTitle = t.name.replace(/^2moroBrief_\d+_/, '').replace(/([A-Z])/g, ' $1').trim();
         return `
-          <tr>
-            <td><strong>${esc(t.name)}</strong><div style="font-size:11px;color:var(--muted);">${esc(t.description || '')}</div></td>
-            <td>${isOn ? '<span class="badge badge-public">' + esc(t.state) + '</span>' : '<span class="badge badge-draft">' + esc(t.state) + '</span>'}</td>
-            <td style="font-family:var(--mono);font-size:12px;">${esc(t.next_run || '—')}</td>
-            <td style="font-family:var(--mono);font-size:12px;">${esc(t.last_run || '—')}</td>
-            <td style="display:flex;gap:8px;">
-              <button class="btn btn-sm ${isOn ? 'btn-danger' : 'btn-green'}" data-toggle-task="${esc(t.name)}" data-enable="${!isOn}">${isOn ? 'Disable' : 'Enable'}</button>
-              <button class="btn btn-sm btn-primary" data-run-slot="${esc(slot)}">Run Now</button>
-            </td>
-          </tr>
+          <div class="sched-card ${isOn ? 'active-slot' : ''}">
+            <div class="sched-card-top">
+              <div>
+                <div style="font-size:14px;font-weight:800;color:#fff;">${esc(cleanTitle)}</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(t.description || t.name)}</div>
+              </div>
+              ${isOn ? '<span class="badge badge-public">' + esc(t.state) + '</span>' : '<span class="badge badge-draft">' + esc(t.state) + '</span>'}
+            </div>
+            <div class="sched-meta-row">
+              <span>Next: <strong>${esc(t.next_run || '—')}</strong></span>
+              <span>Last: ${esc(t.last_run || '—')}</span>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button class="btn btn-sm ${isOn ? 'btn-danger' : 'btn-green'}" data-toggle-task="${esc(t.name)}" data-enable="${!isOn}">${isOn ? 'Pause Slot' : 'Enable Slot'}</button>
+              <button class="btn btn-sm btn-primary" data-run-slot="${esc(slot)}">⚡ Run Now</button>
+            </div>
+          </div>
         `;
-      }).join('') || '<tr><td colspan="5" style="color:var(--muted);">No Windows scheduled tasks found.</td></tr>';
+      }).join('') || '<div style="grid-column:1/-1;color:var(--muted);padding:18px;">No Windows scheduled tasks found.</div>';
 
-      tb.querySelectorAll('[data-toggle-task]').forEach((b) => b.addEventListener('click', async () => {
+      grid.querySelectorAll('[data-toggle-task]').forEach((b) => b.addEventListener('click', async () => {
         await api('/api/schedule/toggle', {
           method: 'POST',
           body: JSON.stringify({ name: b.dataset.toggleTask, enable: b.dataset.enable === 'true' }),
@@ -1219,45 +1494,111 @@
         loadSchedule();
         loadTodaySlots();
       }));
-      tb.querySelectorAll('[data-run-slot]').forEach((b) => b.addEventListener('click', async () => {
-        const res = await api('/api/schedule/run', {
-          method: 'POST',
-          body: JSON.stringify({ slot: b.dataset.runSlot, privacy: 'public' }),
-        });
-        state.selectedJobId = res.job.id;
-        toast(`Started scheduled slot: ${b.dataset.runSlot}`);
-        switchTab('studio');
-        pollJobs();
+      grid.querySelectorAll('[data-run-slot]').forEach((b) => b.addEventListener('click', async () => {
+        try {
+          const res = await api('/api/schedule/run', {
+            method: 'POST',
+            body: JSON.stringify({ slot: b.dataset.runSlot, privacy: 'public' }),
+          });
+          state.selectedJobId = res.job.id;
+          toast(`Started scheduled slot: ${b.dataset.runSlot}`);
+          setPipelineExpanded(true);
+          switchTab('studio');
+          pollJobs();
+        } catch (err) { toast(`Run slot error: ${err.message}`); }
       }));
     } catch (err) {
-      tb.innerHTML = `<tr><td colspan="5" style="color:var(--red);">${esc(err.message)}</td></tr>`;
+      grid.innerHTML = `<div style="grid-column:1/-1;color:var(--red);">${esc(err.message)}</div>`;
     }
   }
+
+  async function toggleAllSlots(enable) {
+    try {
+      await api('/api/schedule/toggle-all', { method: 'POST', body: JSON.stringify({ enable }) });
+      toast(enable ? 'Resumed all daily Autopilot slots' : 'Paused all daily Autopilot slots');
+      loadSchedule();
+      loadTodaySlots();
+    } catch (err) {
+      toast(`Schedule error: ${err.message}`);
+    }
+  }
+  if ($('#btn-resume-all-slots')) $('#btn-resume-all-slots').addEventListener('click', () => toggleAllSlots(true));
+  if ($('#btn-pause-all-slots')) $('#btn-pause-all-slots').addEventListener('click', () => toggleAllSlots(false));
 
   async function loadAnalytics() {
     try {
       const data = await api('/api/analytics');
       const a = data.analytics || {};
-      if (a.updated_at) $('#analytics-updated-label').textContent = `Last synced: ${a.updated_at}`;
-      $('#winners-tbody').innerHTML = (a.top_winners || []).map((w) => `
-        <tr>
-          <td><a href="https://youtube.com/watch?v=${esc(w.video_id)}" target="_blank" rel="noopener">${esc(w.title)}</a></td>
-          <td><strong>${w.views}</strong></td>
-          <td><span class="badge ${w.avg_view_pct >= 70 ? 'badge-public' : 'badge-ready'}">${w.avg_view_pct}%</span></td>
-        </tr>
-      `).join('') || '<tr><td colspan="3" style="color:var(--muted);">No analytics data yet. Click Refresh YouTube Analytics.</td></tr>';
+      if (a.updated_at && $('#analytics-updated-label')) {
+        $('#analytics-updated-label').textContent = `Synced ${a.updated_at.slice(0, 16).replace('T', ' ')}`;
+      }
+      const winners = a.top_winners || [];
+      const maxViews = Math.max(1, ...winners.map((w) => Number(w.views || 0)));
+      const winnersEl = $('#winners-list');
+      if (winnersEl) {
+        winnersEl.innerHTML = winners.map((w, i) => {
+          const pct = Math.max(6, Math.round((Number(w.views || 0) / maxViews) * 100));
+          const retColor = w.avg_view_pct >= 70 ? 'badge-public' : w.avg_view_pct >= 55 ? 'badge-lane' : 'badge-ready';
+          return `
+            <div class="leader-row">
+              <div class="leader-top">
+                <a class="leader-title" href="https://youtube.com/watch?v=${esc(w.video_id)}" target="_blank" rel="noopener">#${i + 1} ${esc(w.title)}</a>
+                <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+                  <span style="font-family:var(--mono);font-size:12px;font-weight:800;">${Number(w.views || 0).toLocaleString()}</span>
+                  <span class="badge ${retColor}">${w.avg_view_pct}%</span>
+                </div>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%;background:linear-gradient(90deg,var(--accent),var(--accent-2));"></div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="empty-dashed">No analytics data yet. Click <strong>Refresh Analytics</strong> above.</div>';
+      }
 
-      const lanes = Object.entries(a.lane_summary || {});
-      $('#lanes-tbody').innerHTML = lanes.map(([lane, s]) => `
-        <tr>
-          <td><span class="badge badge-lane">${esc(lane)}</span></td>
-          <td>${s.videos}</td>
-          <td>${s.avg_views}</td>
-          <td><strong>${s.avg_retention_pct}%</strong></td>
-        </tr>
-      `).join('') || '<tr><td colspan="4" style="color:var(--muted);">No lane metrics yet.</td></tr>';
+      const lanes = Object.entries(a.lane_summary || {}).sort((x, y) => (y[1].avg_retention_pct || 0) - (x[1].avg_retention_pct || 0));
+      let totalViews = 0;
+      let weightedRet = 0;
+      let totalVids = 0;
+      for (const [, s] of lanes) {
+        const v = Number(s.videos || 0);
+        totalVids += v;
+        totalViews += Math.round(v * Number(s.avg_views || 0));
+        weightedRet += v * Number(s.avg_retention_pct || 0);
+      }
+      if ($('#an-total-views')) $('#an-total-views').textContent = totalViews ? totalViews.toLocaleString() : '—';
+      if ($('#an-avg-ret')) $('#an-avg-ret').textContent = totalVids ? `${(weightedRet / totalVids).toFixed(1)}%` : '—';
+      if (lanes.length && $('#an-best-lane')) {
+        $('#an-best-lane').textContent = lanes[0][0].toUpperCase();
+        if ($('#an-best-lane-sub')) $('#an-best-lane-sub').textContent = `${lanes[0][1].avg_retention_pct}% avg retention (${lanes[0][1].avg_views} avg views)`;
+      }
 
-      $('#prompt-guidance-list').innerHTML = (a.prompt_guidance || []).map((g) => `<div style="margin-bottom:6px;">• ${esc(g)}</div>`).join('');
+      const lanesEl = $('#lanes-bars-list');
+      if (lanesEl) {
+        lanesEl.innerHTML = lanes.map(([lane, s]) => {
+          const ret = Math.min(100, Math.max(0, Number(s.avg_retention_pct || 0)));
+          const barBg = ret >= 70 ? 'linear-gradient(90deg,#10b981,#34d399)' : ret >= 55 ? 'linear-gradient(90deg,#38ead4,#60a5fa)' : 'linear-gradient(90deg,#f59e0b,#fbbf24)';
+          return `
+            <div class="lane-bar-card">
+              <div class="leader-top">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="badge badge-lane">${esc(lane)}</span>
+                  <span style="font-size:12px;color:var(--muted);">${s.videos} vids &middot; ${s.avg_views} avg views</span>
+                </div>
+                <strong style="font-family:var(--mono);font-size:13px;">${ret}%</strong>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${ret}%;background:${barBg};"></div></div>
+            </div>
+          `;
+        }).join('') || '<div class="empty-dashed">No lane metrics yet.</div>';
+      }
+
+      $('#prompt-guidance-list').innerHTML = (a.prompt_guidance || []).map((g, i) => `
+        <div class="coaching-item">
+          <span class="coaching-num">${i + 1}</span>
+          <span>${esc(g)}</span>
+        </div>
+      `).join('') || '<div style="color:var(--muted);font-size:12px;">Refresh Analytics to generate AI coaching tips.</div>';
     } catch (_) {}
   }
 
@@ -1266,6 +1607,7 @@
       const res = await api(url, { method: 'POST', body: JSON.stringify(bodyObj) });
       state.selectedJobId = res.job.id;
       toast(label);
+      setPipelineExpanded(true);
       switchTab('studio');
       pollJobs();
     } catch (err) {
@@ -1293,9 +1635,12 @@
       if (q && !(c.subject.toLowerCase().includes(q) || c.file.toLowerCase().includes(q) || (c.keywords || []).join(' ').toLowerCase().includes(q))) return false;
       return true;
     });
-    $('#cutout-grid').innerHTML = filtered.map((c) => `
+    const grid = $('#cutout-grid');
+    grid.innerHTML = filtered.map((c) => `
       <div class="cutout-card">
-        <div class="cutout-stage"><img src="${esc(c.image_url)}" alt="${esc(c.subject)}" loading="lazy" /></div>
+        <div class="cutout-stage lb-trigger" data-lb-src="${esc(c.image_url)}" data-lb-title="${esc(c.subject)}" data-lb-sub="${esc((c.lanes || []).join(', ').toUpperCase())} · ${esc(c.file)}${c.provenance ? ' — ' + esc(c.provenance) : ''}">
+          <img src="${esc(c.image_url)}" alt="${esc(c.subject)}" loading="lazy" />
+        </div>
         <div class="cutout-meta">
           <div class="cutout-name">${esc(c.subject)}</div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;">
@@ -1305,9 +1650,34 @@
         </div>
       </div>
     `).join('');
+    grid.querySelectorAll('.lb-trigger').forEach((el) => el.addEventListener('click', () => {
+      openLightbox(el.dataset.lbSrc, el.dataset.lbTitle, el.dataset.lbSub);
+    }));
   }
   $('#inp-cutout-search').addEventListener('input', renderCutouts);
   $('#sel-cutout-lane').addEventListener('change', renderCutouts);
+
+  async function uploadVaultImageFile(file) {
+    if (!file) return;
+    const subj = $('#inp-vault-subject').value.trim() || file.name.replace(/\.[^.]+$/, '');
+    toast(`Isolating "${subj}" with local rembg...`);
+    try {
+      const b64 = await fileToDataUrl(file);
+      await api('/api/cutouts/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: subj,
+          lanes: [$('#sel-vault-lane').value],
+          keywords: $('#inp-vault-keywords').value,
+          image_b64: b64,
+        }),
+      });
+      $('#inp-vault-subject').value = '';
+      $('#inp-vault-keywords').value = '';
+      toast(`Added "${subj}" to Cutout Vault!`);
+      await loadCutouts();
+    } catch (err) { toast(`Upload failed: ${err.message}`); }
+  }
 
   $('#btn-vault-fetch').addEventListener('click', async () => {
     const subj = $('#inp-vault-subject').value.trim();
@@ -1337,27 +1707,25 @@
   });
 
   $('#inp-vault-file').addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const subj = $('#inp-vault-subject').value.trim() || file.name.replace(/\.[^.]+$/, '');
-    toast(`Isolating "${subj}" with local rembg...`);
-    try {
-      const b64 = await fileToDataUrl(file);
-      await api('/api/cutouts/create', {
-        method: 'POST',
-        body: JSON.stringify({
-          subject: subj,
-          lanes: [$('#sel-vault-lane').value],
-          keywords: $('#inp-vault-keywords').value,
-          image_b64: b64,
-        }),
-      });
-      $('#inp-vault-subject').value = '';
-      $('#inp-vault-keywords').value = '';
-      toast(`Added "${subj}" to Cutout Vault!`);
-      await loadCutouts();
-    } catch (err) { toast(`Upload failed: ${err.message}`); }
+    await uploadVaultImageFile(e.target.files && e.target.files[0]);
+    e.target.value = '';
   });
+
+  const dz = $('#vault-dropzone');
+  if (dz) {
+    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.add('drag-over');
+    }));
+    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag-over');
+    }));
+    dz.addEventListener('drop', async (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) await uploadVaultImageFile(file);
+    });
+  }
 
   $('#btn-refresh-all').addEventListener('click', () => {
     state.cacheBust = Date.now();

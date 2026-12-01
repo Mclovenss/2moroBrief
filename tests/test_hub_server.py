@@ -58,6 +58,9 @@ class CommandHubServerTests(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertIn("beats", detail)
         self.assertIn("upload", detail)
+        if detail["beats"]:
+            self.assertIn("start_sec", detail["beats"][0])
+            self.assertIn("end_sec", detail["beats"][0])
 
         req = urllib.request.Request(self.base + with_mp4["mp4_url"], headers={"Range": "bytes=0-1023"})
         with urllib.request.urlopen(req, timeout=10) as resp:

@@ -17,6 +17,11 @@
         </div>
       </div>
 
+      <button class="cmd-trigger" id="btn-open-cmd">
+        <span>Quick Search &amp; Actions...</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
       <nav class="nav">
         <button class="nav-btn active" data-tab="studio">
           <span>One-Click Studio</span>
@@ -38,7 +43,11 @@
 
       <div class="sidebar-footer">
         <div><span class="status-dot"></span><strong>Local Studio Online</strong></div>
-        <div style="margin-top:4px;">Zero-cost local broadcast engine connected to <code>@The2moroBrief</code>.</div>
+        <div style="margin-top:4px;">Connected to <code>@The2moroBrief</code></div>
+        <div class="shortcut-hints">
+          <span><kbd>1</kbd>–<kbd>4</kbd> Tabs</span>
+          <span><kbd>Ctrl K</kbd> Search</span>
+        </div>
       </div>
     </aside>
 
@@ -290,29 +299,43 @@
 
       <!-- TAB 2: VIDEO REVIEW DECK -->
       <section id="tab-review" class="tab-panel hidden">
-        <div class="topbar">
+        <div class="studio-header">
           <div>
-            <h1>Video Review &amp; Publishing Deck</h1>
-            <p>Watch rendered HD videos, audit every grounded script beat &amp; source, edit SEO metadata, and publish or change YouTube visibility in 1 click.</p>
+            <div class="hero-kicker">Broadcast QC &amp; Publishing</div>
+            <h1 class="hero-title">Video Review Deck</h1>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <input class="input" id="inp-video-search" placeholder="Search title or slug..." style="width:240px;" />
-            <select class="select" id="sel-video-filter" style="width:170px;">
-              <option value="all">All Videos</option>
+          <div class="review-toolbar">
+            <input class="input input-sm" id="inp-video-search" placeholder="Search title or slug..." style="width:200px;" />
+            <select class="select input-sm" id="sel-video-filter" style="width:142px;">
+              <option value="all">All Status</option>
               <option value="ready_to_publish">Ready to Publish</option>
               <option value="live_public">Live Public</option>
               <option value="live_private">Private / Unlisted</option>
               <option value="short">Shorts Only</option>
               <option value="longform">Long-Form Only</option>
             </select>
-            <button class="btn" id="btn-reload-videos">Reload</button>
+            <select class="select input-sm" id="sel-video-lane" style="width:120px;">
+              <option value="all">All Lanes</option>
+              <option value="tech">Tech</option>
+              <option value="scifi">Sci-Fi</option>
+              <option value="uap">UAP</option>
+              <option value="supernatural">Unexplained</option>
+              <option value="conspiracy">FOIA</option>
+            </select>
+            <select class="select input-sm" id="sel-video-sort" style="width:124px;">
+              <option value="newest">Newest</option>
+              <option value="ready">Ready First</option>
+              <option value="longest">Longest</option>
+              <option value="beats">Most Beats</option>
+            </select>
+            <button class="btn btn-sm" id="btn-reload-videos">Reload</button>
           </div>
         </div>
 
         <div class="review-layout">
           <div class="video-list" id="video-list"></div>
 
-          <div class="card" id="review-inspector">
+          <div class="card card-spacious" id="review-inspector">
             <div style="color:var(--muted);padding:40px;text-align:center;">
               Select any video on the left to watch, audit sources, edit metadata, and publish.
             </div>
@@ -322,85 +345,94 @@
 
       <!-- TAB 3: AUTOPILOT & ANALYTICS -->
       <section id="tab-autopilot" class="tab-panel hidden">
-        <div class="topbar">
+        <div class="studio-header">
           <div>
-            <h1>Autopilot Schedule &amp; Channel Intelligence</h1>
-            <p>Control your 4 daily Windows scheduled slots, refresh live YouTube retention coaching, rescue stalled videos, and run disk hygiene.</p>
+            <div class="hero-kicker">Windows Task Scheduler &amp; Retention Coach</div>
+            <h1 class="hero-title">Autopilot &amp; Analytics</h1>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary" id="btn-refresh-analytics">Refresh YouTube Analytics</button>
-            <button class="btn" id="btn-rescue-dry">Preview Rescue (Dry Run)</button>
-            <button class="btn btn-amber" id="btn-run-rescue">Apply 48h Rescue</button>
-            <button class="btn" id="btn-run-hygiene">Clean Disk (14d)</button>
+            <button class="btn btn-sm btn-primary" id="btn-refresh-analytics">Refresh Analytics</button>
+            <button class="btn btn-sm" id="btn-rescue-dry">Preview Rescue (Dry Run)</button>
+            <button class="btn btn-sm btn-amber" id="btn-run-rescue">Apply 48h Rescue</button>
+            <button class="btn btn-sm" id="btn-run-hygiene">Clean Disk (14d)</button>
           </div>
         </div>
 
-        <div class="card">
+        <!-- Analytics Summary Strip -->
+        <div class="analytics-summary-grid" id="analytics-summary-grid">
+          <div class="stat-card">
+            <div class="kpi-label">Analyzed Views</div>
+            <div class="stat-val" id="an-total-views">—</div>
+            <div class="kpi-sub" id="analytics-updated-label">Synced from YouTube Analytics</div>
+          </div>
+          <div class="stat-card">
+            <div class="kpi-label">Avg Channel Retention</div>
+            <div class="stat-val" style="color:var(--green);" id="an-avg-ret">—</div>
+            <div class="kpi-sub">Weighted across tracked lanes</div>
+          </div>
+          <div class="stat-card">
+            <div class="kpi-label">Best Performing Lane</div>
+            <div class="stat-val" style="color:var(--accent);" id="an-best-lane">—</div>
+            <div class="kpi-sub" id="an-best-lane-sub">Highest avg retention</div>
+          </div>
+          <div class="stat-card">
+            <div class="kpi-label">Active Daily Slots</div>
+            <div class="stat-val" id="an-active-slots">—</div>
+            <div class="kpi-sub">Windows Task Scheduler</div>
+          </div>
+        </div>
+
+        <!-- Card-Based Daily Autopilot Controls -->
+        <div class="card card-spacious">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Daily Local Autopilot Slots (Windows Task Scheduler)</h2>
-              <div class="card-sub">Toggle any daily slot On/Off or run a slot immediately.</div>
+              <h2 class="card-title">Daily Local Autopilot Slots</h2>
+              <div class="card-sub">Toggle individual Windows scheduled slots On/Off or run any slot immediately.</div>
             </div>
-            <button class="btn btn-sm" id="btn-reload-schedule">Refresh Status</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-green" id="btn-resume-all-slots">Resume All</button>
+              <button class="btn btn-sm btn-danger" id="btn-pause-all-slots">Pause All</button>
+              <button class="btn btn-sm" id="btn-reload-schedule">Refresh</button>
+            </div>
           </div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Task Slot</th>
-                <th>State</th>
-                <th>Next Run</th>
-                <th>Last Run</th>
-                <th>Controls</th>
-              </tr>
-            </thead>
-            <tbody id="schedule-tbody"></tbody>
-          </table>
+          <div class="schedule-card-grid" id="schedule-card-grid"></div>
         </div>
 
         <div class="studio-grid">
-          <div class="card">
+          <div class="card card-spacious">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Top Performing Videos (Live Analytics)</h2>
-                <div class="card-sub" id="analytics-updated-label">Synced from YouTube Analytics API</div>
+                <h2 class="card-title">Top Performing Videos</h2>
+                <div class="card-sub">Ranked by YouTube Analytics views &amp; retention</div>
               </div>
             </div>
-            <table class="table">
-              <thead>
-                <tr><th>Video</th><th>Views</th><th>Retention</th></tr>
-              </thead>
-              <tbody id="winners-tbody"></tbody>
-            </table>
+            <div class="leaderboard-list" id="winners-list"></div>
           </div>
 
-          <div class="card">
+          <div class="card card-spacious">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Lane Retention Breakdown &amp; AI Coaching</h2>
-                <div class="card-sub">Automatically injected into every new script prompt</div>
+                <h2 class="card-title">Lane Retention &amp; AI Prompt Coaching</h2>
+                <div class="card-sub">Auto-injected into every new Gemini Neon script prompt</div>
               </div>
             </div>
-            <table class="table" style="margin-bottom:16px;">
-              <thead>
-                <tr><th>Lane</th><th>Videos</th><th>Avg Views</th><th>Avg Retention</th></tr>
-              </thead>
-              <tbody id="lanes-tbody"></tbody>
-            </table>
-            <div style="font-size:12px;color:var(--muted);line-height:1.6;" id="prompt-guidance-list"></div>
+            <div class="lane-bars-list" id="lanes-bars-list"></div>
+            <div class="kpi-label" style="margin:18px 0 10px;">Active Scriptwriter Guidance</div>
+            <div class="coaching-list" id="prompt-guidance-list"></div>
           </div>
         </div>
       </section>
 
       <!-- TAB 4: CUTOUT VAULT -->
       <section id="tab-cutouts" class="tab-panel hidden">
-        <div class="topbar">
+        <div class="studio-header">
           <div>
-            <h1>Cutout Asset Vault</h1>
-            <p>Every new video automatically generates fresh NASA/Wikimedia cutouts, and you can also add permanent custom props here.</p>
+            <div class="hero-kicker">1024&times;1024 Transparent Prop Library</div>
+            <h1 class="hero-title">Cutout Vault</h1>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input class="input" id="inp-cutout-search" placeholder="Search cutout subject or keyword..." style="width:220px;" />
-            <select class="select" id="sel-cutout-lane" style="width:150px;">
+            <input class="input input-sm" id="inp-cutout-search" placeholder="Search subject or keyword..." style="width:220px;" />
+            <select class="select input-sm" id="sel-cutout-lane" style="width:140px;">
               <option value="all">All Lanes</option>
               <option value="uap">UAP</option>
               <option value="supernatural">Supernatural</option>
@@ -411,26 +443,26 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-head">
+        <div class="card card-spacious vault-dropzone" id="vault-dropzone">
+          <div class="card-head" style="margin-bottom:12px;">
             <div>
-              <h2 class="card-title">Add New Cutout to Vault (Auto-Fetch or Upload with Local Background Removal)</h2>
-              <div class="card-sub">Automatically isolates onto a verified 1024&times;1024 transparent PNG using <code>rembg</code>.</div>
+              <h2 class="card-title">Add Cutout Prop &mdash; Auto-Fetch or Drag &amp; Drop Image</h2>
+              <div class="card-sub">Drop any JPG/PNG here or search NASA/Wikimedia to isolate a verified 1024&times;1024 transparent cutout via <code>rembg</code>.</div>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1.3fr 140px 1.2fr auto auto;gap:10px;align-items:center;">
-            <input class="input" id="inp-vault-subject" placeholder="Object name (e.g. 'James Webb Telescope', 'Stealth Drone')..." />
-            <select class="select" id="sel-vault-lane">
+          <div class="vault-form-row">
+            <input class="input input-sm" id="inp-vault-subject" placeholder="Object name (e.g. 'James Webb Telescope', 'Stealth Drone')..." />
+            <select class="select input-sm" id="sel-vault-lane">
               <option value="tech">Tech</option>
               <option value="scifi">Sci-Fi</option>
               <option value="uap">UAP</option>
               <option value="supernatural">Unexplained</option>
               <option value="conspiracy">Conspiracy</option>
             </select>
-            <input class="input" id="inp-vault-keywords" placeholder="Keywords (comma-separated, optional)" />
-            <button class="btn btn-primary" id="btn-vault-fetch">Auto-Fetch &amp; Cut</button>
-            <label class="btn" style="margin:0;">
-              Upload Image
+            <input class="input input-sm" id="inp-vault-keywords" placeholder="Keywords (comma-separated)" />
+            <button class="btn btn-sm btn-primary" id="btn-vault-fetch">Auto-Fetch &amp; Cut</button>
+            <label class="btn btn-sm" style="margin:0;">
+              Upload
               <input type="file" id="inp-vault-file" accept="image/*" class="hidden" />
             </label>
           </div>
@@ -439,6 +471,37 @@
         <div class="cutout-grid" id="cutout-grid"></div>
       </section>
     </main>
+  </div>
+
+  <!-- Global Command Palette Modal (Ctrl+K) -->
+  <div class="modal-backdrop hidden" id="cmd-palette">
+    <div class="cmd-dialog">
+      <div class="cmd-input-wrap">
+        <span style="color:var(--accent);font-weight:800;">⌘</span>
+        <input class="cmd-input" id="cmd-search-input" placeholder="Jump to any video, tab, preset, or studio action..." autocomplete="off" />
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmd-results" id="cmd-results"></div>
+    </div>
+  </div>
+
+  <!-- In-App Media Lightbox Modal -->
+  <div class="modal-backdrop hidden" id="lightbox-modal">
+    <div class="lightbox-dialog">
+      <div class="lightbox-head">
+        <div>
+          <div class="lightbox-title" id="lightbox-title">Asset Preview</div>
+          <div class="lightbox-sub" id="lightbox-sub"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a class="btn btn-sm" id="lightbox-open-raw" href="#" target="_blank" rel="noopener">Open Original</a>
+          <button class="btn btn-sm" id="btn-lightbox-close">Close</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" alt="" />
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
