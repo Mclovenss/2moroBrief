@@ -45,9 +45,9 @@ from tools.capture_quality import UA, prepare_target
 from tools.editorial_gate import prepare_review, validate_technical
 
 TEXT_MODELS = (
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
+    "gemini-4-neon",
     "gemini-3-flash-preview",
+    "gemini-4-hydrogen",
     "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
 )
@@ -152,10 +152,10 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "topic": "Roswell 1947 Incident and Project Mogul Declassified Air Force Files",
             "search_query": "Roswell 1947 UFO Project Mogul Air Force declassified",
             "urls": [
-                ("BBC News", "https://www.bbc.com/news/magazine-29342407", "2014-09-25"),
                 ("Space.com", "https://www.space.com/roswell-ufo-crash-what-really-happened", "2023-07-08"),
                 ("LiveScience", "https://www.livescience.com/space/extraterrestrial-life/roswell-ufo-crash-what-really-happened", "2024-07-08"),
                 ("Smithsonian", "https://www.smithsonianmag.com/smithsonian-institution/in-1947-high-altitude-balloon-crash-landed-roswell-aliens-never-left-180963917/", "2017-06-30"),
+                ("Britannica", "https://www.britannica.com/event/Roswell-incident", "2024-01-01"),
             ],
         },
         {
@@ -382,6 +382,7 @@ BLOCKED_DOMAINS = {
     "twitter.com", "youtube.com", "youtu.be", "reddit.com", "facebook.com",
     "instagram.com", "tiktok.com", "pinterest.com", "news.google.com", "npr.org",
     "msn.com", "yahoo.com", "aol.com", "ladbible.com", "dailymail.co.uk", "thesun.co.uk",
+    "note.com", "medium.com",
 }
 
 SKIP_URL_PATTERNS = (
@@ -390,6 +391,7 @@ SKIP_URL_PATTERNS = (
     "/lifestyle/", "/crosswords/", "/reviews/", "/gift-guide", "/coupon",
     "black-friday", "cyber-monday", "best-books", "gift-for", "stem-toys",
     "skywatching-kit", "dollars-off", "sale-", "tv-series", "memoir-sales",
+    "/image-article/apod-",
 )
 
 SKIP_TITLE_RE = re.compile(
@@ -445,10 +447,13 @@ BOILERPLATE_RE = re.compile(
     r"more than a decade of professional experience|professional experience covering|"
     r"\b(?:staff writer|senior editor|contributing writer|managing editor|freelance writer|science writer)\b|"
     r"\bholds a (?:bachelor|master|phd|degree)\b|\bfollow (?:him|her|them) on\b|"
-    # Merch / shop / calendar / promo CTA traps
+    # Merch / shop / calendar / paywall / template CTA traps
     r"\bis now available\b|\bmakes a great gift\b|\border yours\b|\bbuy now\b|\bshop now\b|"
     r"\bget yours\b|\bavailable now\b|\bpre-?order\b|\blimited time\b|\buse code\b|\bpromo code\b|"
     r"\bdonate today\b|\bsupport our journalism\b|\bbecome a member\b|\bjoin our\b|"
+    r"\bjoin live science pro\b|\bad-free article reading\b|\bexclusive pro content\b|\bmembers-only features\b|"
+    r"\bunlimited access\b|\bbecome a subscriber\b|\bunlock full access\b|"
+    r"discover the cosmos!\s*each day a different image|primary source:\s*https?://|"
     r"\blunar calendar\b|\bpodcast episode\b|\bclick here\b|\bwatch our\b|\bread more:\b",
     re.IGNORECASE,
 )
@@ -483,9 +488,11 @@ ROBOTIC_OPENERS_RE = re.compile(
 
 
 def is_clean_editorial_excerpt(text: str) -> bool:
-    """Reject boilerplate footers, author bios, shop promos, affiliate disclosures, and credit lines."""
+    """Reject boilerplate footers, paywalls, author bios, shop promos, raw URLs, and credit lines."""
     t = " ".join((text or "").split()).strip()
     if len(t) < 60 or len(t) > 220:
+        return False
+    if "http://" in t.lower() or "https://" in t.lower():
         return False
     if BOILERPLATE_RE.search(t):
         return False
@@ -501,6 +508,32 @@ def is_clean_editorial_excerpt(text: str) -> bool:
     if sum(1 for c in t if c.isalpha()) < 40:
         return False
     return True
+
+
+def is_passage_on_topic(title: str, url: str, excerpt: str, topic_hint: str) -> bool:
+    """Hard single-story gate: reject off-topic articles/excerpts that share no real anchor terms with the story."""
+    anchors = _extract_topic_keywords(topic_hint)
+    if not anchors:
+        return True
+    meta_tokens = _extract_topic_keywords(f"{title or ''} {url or ''}")
+    exc_tokens = _extract_topic_keywords(excerpt or "")
+    meta_text = f"{title or ''} {url or ''}".lower()
+    exc_text = (excerpt or "").lower()
+
+    # Exact token matches + stem/substring matches for distinctive 5+ char anchors (e.g. tunguska, paperclip, enceladus)
+    meta_hits = set(anchors & meta_tokens) | {a for a in anchors if len(a) >= 5 and a in meta_text}
+    exc_hits = set(anchors & exc_tokens) | {a for a in anchors if len(a) >= 5 and a in exc_text}
+    all_hits = meta_hits | exc_hits
+
+    if len(anchors) == 1:
+        return len(all_hits) >= 1
+    # Require >=2 distinct anchor matches across metadata+excerpt, OR a distinctive >=7-char anchor in BOTH or in title+URL
+    long_meta_hits = {a for a in meta_hits if len(a) >= 7}
+    if len(all_hits) >= 2 and (len(meta_hits) >= 1 or len(exc_hits) >= 2):
+        return True
+    if long_meta_hits and len(exc_hits) >= 1:
+        return True
+    return False
 
 
 def _extract_topic_keywords(text: str) -> set[str]:
@@ -1017,10 +1050,17 @@ def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
     return items
 
 
+_LAST_LOGGED_MODEL = ""
+_QUOTA_BLOCKED_MODELS: set[str] = set()
+
+
 def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
-    """Call Gemini Flash REST API expecting strict JSON output with model fallback."""
+    """Call Gemini REST API expecting strict JSON output (gemini-4-neon first with instant quota failover)."""
+    global _LAST_LOGGED_MODEL
     last_err = ""
     for model in TEXT_MODELS:
+        if model in _QUOTA_BLOCKED_MODELS:
+            continue
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -1036,17 +1076,25 @@ def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
                 headers={"Content-Type": "application/json"},
             )
             try:
-                with urllib.request.urlopen(req, timeout=90) as resp:
+                with urllib.request.urlopen(req, timeout=35) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                 # Strip accidental markdown fences
                 raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.I)
-                return json.loads(raw_text)
+                parsed = json.loads(raw_text)
+                if model != _LAST_LOGGED_MODEL:
+                    _LAST_LOGGED_MODEL = model
+                    print(f"  [GEMINI MODEL] Active script/editorial engine: {model}", flush=True)
+                return parsed
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", errors="replace")[:260]
                 last_err = f"{model} HTTP {e.code}: {detail}"
+                if e.code == 429 and ("quota" in detail.lower() or "billing" in detail.lower()):
+                    _QUOTA_BLOCKED_MODELS.add(model)
+                    print(f"  [GEMINI QUOTA] {model} returned 429 (plan/billing quota); switching to next available model.", flush=True)
+                    break
                 if e.code in (429, 503):
-                    time.sleep(2 + attempt * 3)
+                    time.sleep(1.5 + attempt * 2)
                     continue
                 break
             except Exception as exc:
@@ -1228,9 +1276,11 @@ def probe_verified_passages(
                 for obj in raw_para_objs:
                     para = obj.get("text", "")
                     pos = float(obj.get("pos", 0.0))
-                    sent_match = re.match(r"^([^.!?]{65,210}[.!?])", para)
+                    sent_match = re.match(r"^((?:[^.!?]|\d\.\d){65,210}[.!?])(?=\s|$)", para)
                     cand_text = sent_match.group(1).strip() if sent_match else para
                     if not is_clean_editorial_excerpt(cand_text):
+                        continue
+                    if topic_hint and not is_passage_on_topic(article_title, final_url, cand_text, topic_hint):
                         continue
                     norm_cand = normalized(cand_text)
                     if norm_cand in used_texts or norm_cand in seen_cands or norm_cand not in page_norm_html:
@@ -1614,6 +1664,81 @@ class _RetryableSourceFailure(Exception):
         self.original = original
 
 
+def filter_single_story_passages(
+    key: str,
+    topic: str,
+    verified_pool: list[dict],
+    needed: int,
+) -> list[dict]:
+    """Use Gemini to strictly drop any off-topic or tangent passage BEFORE authoring the script."""
+    if len(verified_pool) <= 1:
+        return verified_pool
+    items = [
+        {
+            "idx": i,
+            "domain": v["domain"],
+            "title": v.get("title", "")[:120],
+            "excerpt": v["target_text"],
+        }
+        for i, v in enumerate(verified_pool)
+    ]
+    prompt = (
+        f"You are the Fact & Continuity Editor for 2moroBrief. Every beat in our video MUST be strictly about ONE single story: \"{topic}\".\n"
+        "Inspect the verified article excerpts below and identify ONLY the indices that directly describe this exact story or its direct evidence.\n"
+        "STRICTLY REJECT any passage about a different event, different country/year incident, unrelated animal/travel/gadget news, paywall/membership prompt, or generic site blurb.\n"
+        f"PASSAGES:\n{json.dumps(items, indent=2)}\n"
+        f"Return strict JSON: {{\"keep_indices\": [0, 1, ...]}} ordered from strongest Hook to Payoff (include ALL strictly on-topic indices, ideally at least {needed})."
+    )
+    try:
+        resp = gemini_text_json(key, prompt, temperature=0.05)
+        keep_raw = resp.get("keep_indices") or []
+        kept: list[dict] = []
+        seen_idx: set[int] = set()
+        for raw_i in keep_raw:
+            try:
+                i = int(raw_i)
+            except Exception:
+                continue
+            if 0 <= i < len(verified_pool) and i not in seen_idx:
+                seen_idx.add(i)
+                kept.append(verified_pool[i])
+        dropped = len(verified_pool) - len(kept)
+        if dropped > 0:
+            print(f"  [SINGLE-STORY GATE] Kept {len(kept)}/{len(verified_pool)} strictly on-topic passages (dropped {dropped} off-topic/tangent).", flush=True)
+        return kept
+    except Exception as exc:
+        print(f"  [SINGLE-STORY GATE WARN] {exc}", flush=True)
+        return verified_pool
+
+
+def _expand_same_topic_queries(key: str, topic: str, lane: str) -> list[str]:
+    """Generate 3 targeted alternate news queries strictly about `topic` so we never fall back to unrelated RSS."""
+    try:
+        resp = gemini_text_json(
+            key,
+            f"Generate 3 distinct 4-7 word news search queries to find additional journalism articles strictly about THIS EXACT story: {topic!r} ({lane} lane). "
+            'Return strict JSON: {"queries": ["query 1", "query 2", "query 3"]}.',
+            temperature=0.15,
+        )
+        qs = [str(q).strip() for q in (resp.get("queries") or []) if str(q).strip()][:3]
+        if qs:
+            return qs
+    except Exception:
+        pass
+    toks = re.findall(r"[A-Za-z0-9]+", topic or "")
+    return [" ".join(toks[:5]), " ".join(toks[:3] + ["report"])]
+
+
+def _merge_verified_unique(existing: list[dict], extra: list[dict]) -> list[dict]:
+    seen_u = {v["url"] for v in existing}
+    out = list(existing)
+    for v in extra:
+        if v["url"] not in seen_u:
+            seen_u.add(v["url"])
+            out.append(v)
+    return out
+
+
 def build_production_package(
     key: str,
     video_format: str,
@@ -1779,57 +1904,85 @@ def build_production_package(
                     _add_candidate(item)
         except Exception as exc:
             print(f"  [SINGLE-TOPIC FALLBACK WARN] {exc}", flush=True)
-            for item in rss_items[:12]:
-                _add_candidate(item)
-
-    # Sort fallback candidates by topic token overlap first so Long-Form never drifts into random unrelated stories
-    topic_tokens = {
-        t for t in re.findall(r"[a-z0-9]{4,}", (chosen_dossier_topic or "").lower())
-        if t not in {"that", "this", "with", "from", "have", "about", "after", "files", "mystery", "declassified"}
-    }
-    fallback_candidates: list[dict] = []
-    for item in rss_items:
-        u = canonicalize_url(item["url"])
-        if u not in seen_cand_urls and u not in past_urls and not is_offtopic_or_deal(u, item.get("title", "")):
-            overlap = len(topic_tokens & set(re.findall(r"[a-z0-9]{4,}", item.get("title", "").lower())))
-            fallback_candidates.append({**item, "url": u, "_overlap": overlap})
-    fallback_candidates.sort(key=lambda r: -r.get("_overlap", 0))
+            if rss_items:
+                chosen_dossier_topic = rss_items[0]["title"][:120]
+                _add_candidate(rss_items[0])
+                for item in fetch_bing_news_items(" ".join(re.findall(r"[A-Za-z0-9]+", chosen_dossier_topic)[:6]), max_age_days=max_age, limit=18):
+                    _add_candidate(item)
 
     max_per_dom = 3 if video_format == "longform" else 1
     probe_target = needed_captures + 4
     probe_topic_hint = chosen_dossier_topic or lane
-    print(f"Probing single-topic candidates to verify up to {probe_target} live passages at 3x Retina (max_per_domain={max_per_dom})...", flush=True)
-    verified_pool = probe_verified_passages(
-        candidates[:45],
-        needed=probe_target,
-        lane=lane,
-        max_per_domain=max_per_dom,
-        max_per_url=1,
-        topic_hint=probe_topic_hint,
-        max_age_days=max_age,
-    )
-    if len(verified_pool) < min_captures:
-        verified_pool = probe_verified_passages(
-            candidates[:60],
+
+    def _probe_and_filter_topic(cands: list[dict], topic_name: str, age_limit: int | None) -> list[dict]:
+        print(f"Probing single-topic candidates for '{topic_name[:70]}' (target {probe_target} live passages at 3x Retina)...", flush=True)
+        pool = probe_verified_passages(
+            cands[:45],
             needed=probe_target,
             lane=lane,
-            max_per_domain=4,
+            max_per_domain=max_per_dom,
             max_per_url=1,
-            topic_hint=probe_topic_hint,
-            max_age_days=max(max_age, 14) if max_age is not None else None,
+            topic_hint=topic_name,
+            max_age_days=age_limit,
         )
-    if len(verified_pool) < min_captures and fallback_candidates:
-        verified_pool = probe_verified_passages(
-            (candidates + fallback_candidates)[:75],
-            needed=probe_target,
-            lane=lane,
-            max_per_domain=max(max_per_dom, 3),
-            max_per_url=1,
-            topic_hint=probe_topic_hint,
-            max_age_days=None,
-        )
+        # If pass 1 fell short, expand search with 3 alternate queries strictly on THIS SAME topic (NEVER random RSS!)
+        if len(pool) < min_captures:
+            print(f"  [TOPIC EXPAND] Verified {len(pool)}/{min_captures}; searching alternate queries strictly for '{topic_name[:60]}'...", flush=True)
+            extra_cands: list[dict] = []
+            seen_local = {c["url"] for c in cands} | past_urls
+            for eq in _expand_same_topic_queries(key, topic_name, lane):
+                for item in fetch_bing_news_items(eq, max_age_days=max(age_limit, 30) if age_limit is not None else None, limit=18):
+                    u = canonicalize_url(item.get("url", ""))
+                    if u and u not in seen_local and not is_offtopic_or_deal(u, item.get("title", "")):
+                        dom = extract_domain(u)
+                        if dom and dom not in BLOCKED_DOMAINS:
+                            seen_local.add(u)
+                            extra_cands.append({**item, "url": u, "domain": dom})
+            expanded_pool = probe_verified_passages(
+                (extra_cands + cands)[:70],
+                needed=probe_target,
+                lane=lane,
+                max_per_domain=4,
+                max_per_url=1,
+                topic_hint=topic_name,
+                max_age_days=max(age_limit, 30) if age_limit is not None else None,
+            )
+            pool = _merge_verified_unique(pool, expanded_pool)
+        # Apply strict AI Single-Story Gate so every beat belongs to ONE unified story
+        if len(pool) >= min_captures:
+            pool = filter_single_story_passages(key, topic_name, pool, needed=needed_captures)
+        return pool
+
+    verified_pool = _probe_and_filter_topic(candidates, probe_topic_hint, max_age)
+
+    # Clean Story Pivot (if primary story couldn't verify enough strictly on-topic pages and no custom topic was forced):
+    # pivot to another single breaking story instead of EVER mixing unrelated articles into one video!
+    if len(verified_pool) < min_captures and not clean_custom_topic and rss_items:
+        tried_topics = {(chosen_dossier_topic or "").lower()}
+        for alt_item in rss_items[:12]:
+            alt_title = (alt_item.get("title") or "").strip()
+            if not alt_title or alt_title.lower() in tried_topics:
+                continue
+            tried_topics.add(alt_title.lower())
+            print(f"  [CLEAN STORY PIVOT] Primary story lacked {min_captures} on-topic pages; pivoting cleanly to single story: {alt_title[:75]}", flush=True)
+            alt_cands: list[dict] = [{**alt_item, "url": canonicalize_url(alt_item["url"]), "domain": extract_domain(alt_item["url"])}]
+            alt_seen = {alt_cands[0]["url"]} | past_urls
+            for eq in _expand_same_topic_queries(key, alt_title, lane):
+                for bi in fetch_bing_news_items(eq, max_age_days=max_age, limit=16):
+                    u = canonicalize_url(bi.get("url", ""))
+                    if u and u not in alt_seen and not is_offtopic_or_deal(u, bi.get("title", "")):
+                        dom = extract_domain(u)
+                        if dom and dom not in BLOCKED_DOMAINS:
+                            alt_seen.add(u)
+                            alt_cands.append({**bi, "url": u, "domain": dom})
+            alt_pool = _probe_and_filter_topic(alt_cands, alt_title, max_age)
+            if len(alt_pool) >= min_captures:
+                chosen_dossier_topic = alt_title[:120]
+                verified_pool = alt_pool
+                break
+
     if len(verified_pool) < min_captures:
-        raise RuntimeError(f"Only verified {len(verified_pool)}/{min_captures} live passages.")
+        raise RuntimeError(f"Only verified {len(verified_pool)}/{min_captures} strictly on-topic live passages for '{chosen_dossier_topic}'.")
 
     # Self-healing production loop: auto-drop flaky URLs rejected by verify/captures and swap in backups
     rejected_urls: set[str] = set()

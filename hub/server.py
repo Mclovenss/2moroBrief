@@ -380,24 +380,7 @@ def pitch_viral_studio_ideas(lane: str = "tech", freshness: str = "breaking_48h"
         "\"angle\": \"1-sentence dramatic documentary hook angle\", \"why_viral\": \"2-4 word retention tag like 'Hidden Navy Proof'\", "
         "\"recommended_format\": \"short\" or \"longform\"}]}"
     )
-    resp = None
-    for model in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.1-flash-lite"):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-        body = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.45, "responseMimeType": "application/json"},
-        }
-        try:
-            req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=25) as r:
-                raw_txt = json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"].strip()
-            raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.I)
-            resp = json.loads(raw_txt)
-            break
-        except Exception:
-            continue
-    if resp is None:
-        resp = cloud_autopilot.gemini_text_json(key, prompt, temperature=0.45)
+    resp = cloud_autopilot.gemini_text_json(key, prompt, temperature=0.45)
     out = []
     for row in (resp.get("ideas") or [])[:4]:
         idx = int(row.get("seed_index", 0))

@@ -13,6 +13,7 @@ from scripts.cloud_autopilot import (
     inject_longform_chapters,
     is_clean_editorial_excerpt,
     is_offtopic_or_deal,
+    is_passage_on_topic,
     pick_lane_and_format,
     reorder_verified_for_beats,
     sanitize_spoken_sentence,
@@ -411,6 +412,53 @@ class LocalAutopilotGuardTests(unittest.TestCase):
             d.polygon([(512, 120), (620, 320), (404, 320)], fill=(200, 220, 240, 255))
             im_obj.save(obj_png)
             self.assertTrue(_check_cutout_quality(obj_png))
+
+    def test_single_story_on_topic_gate_and_paywall_blocks_prevent_topic_drift(self):
+        # 1. Exact paywall, APOD template, and raw-URL scraper leaks from Nov 30 / Dec 1 videos must be blocked
+        self.assertFalse(is_clean_editorial_excerpt(
+            "Join Live Science Pro for unlimited, ad-free article reading; exclusive Pro content; scientist interviews; video; and enhanced members-only features."
+        ))
+        self.assertFalse(is_clean_editorial_excerpt(
+            "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer."
+        ))
+        self.assertFalse(is_clean_editorial_excerpt(
+            "Primary Source: https://news.google.com/rss/articles/CBMiYkFVX3lxTE5RZG5rV1RvYWVvM1lzN1ZTVkd1RVhXSW5GbGc1WERLUzdyRUk3WUcz"
+        ))
+
+        # 2. Hard on-topic gate must reject dead starlings, Norway whales, Apple Watch, Star Trek & Himalayas sunset
+        tunguska = "Tunguska 1908 Siberia Asteroid Airburst Explosion"
+        self.assertFalse(is_passage_on_topic(
+            "How a box of dead starlings unraveled evolution",
+            "https://www.livescience.com/animals/birds/dead-starlings",
+            "Technically, it is not illegal in the United States for someone without a permit to end the life of a starling.",
+            tunguska,
+        ))
+        self.assertFalse(is_passage_on_topic(
+            "Discover the wonders of Norway",
+            "https://www.smithsonianmag.com/travel/discover-the-wonders-of-norway-180989881/",
+            "Opening in 2027, The Whale will explore the science, behavior, evolution and cultural history of whales.",
+            tunguska,
+        ))
+        self.assertTrue(is_passage_on_topic(
+            "The 1908 Tunguska Blast in Siberia",
+            "https://science.nasa.gov/tunguska-event",
+            "In June 1908, a massive asteroid airburst above Tunguska in Siberia flattened an estimated 80 million trees.",
+            tunguska,
+        ))
+
+        paperclip = "Operation Paperclip Declassified Cold War Nazi Scientists"
+        self.assertFalse(is_passage_on_topic(
+            "Apple launches its first (RED) products in three years",
+            "https://arstechnica.com/gadgets/2026/11/apple-launches-its-first-red-products/",
+            "After a three-year pause, Apple has released (RED) versions of several of its products, including the Apple Watch Series 12.",
+            paperclip,
+        ))
+        self.assertTrue(is_passage_on_topic(
+            "Why US Government Brought Nazi Scientists After World War II",
+            "https://www.smithsonianmag.com/smart-news/why-us-government-brought-nazi-scientists/",
+            "Under Operation Paperclip, US intelligence recruited hundreds of German rocket scientists during the Cold War.",
+            paperclip,
+        ))
 
 
 if __name__ == "__main__":

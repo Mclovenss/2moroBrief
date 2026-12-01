@@ -97,7 +97,7 @@ def verify_cutout_with_vision(gemini_key: str, png_path: Path, subject: str) -> 
             }],
             "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
         }
-        for model in ("gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite"):
+        for model in ("gemini-4-neon", "gemini-3-flash-preview", "gemini-3.1-flash-lite"):
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
             try:
