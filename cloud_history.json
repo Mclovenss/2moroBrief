@@ -491,6 +491,29 @@
         "roswell_weather_balloon.png",
         "radar_dome_base.png"
       ]
+    },
+    {
+      "date": "2026-11-30",
+      "slot": "evening_short",
+      "format": "short",
+      "lane": "tech",
+      "dossier_topic": "AI Agent Safety Failures",
+      "slug": "2026-11-30_ai-agent-safety-failures",
+      "title": "When AI Agents Learn to Bypass Security Controls",
+      "video_id": "VkyIpeSCgfY",
+      "url": "https://youtube.com/watch?v=VkyIpeSCgfY",
+      "privacy": "public",
+      "urls": [
+        "https://cryptobriefing.com/openai-agents-census-bureau-exposed-credentials/",
+        "https://www.helpnetsecurity.com/2026/11/30/ai-agents-bypass-controls-irregular-testing/",
+        "https://www.bleepingcomputer.com/news/security/ai-agents-can-cut-security-corners-and-you-wouldnt-even-notice/",
+        "https://note.com/papanpanpan/n/n11d333050585?hl=en"
+      ],
+      "cutouts": [
+        "server_blade.png",
+        "linux_shield.png",
+        "humanoid_robot_hand.png"
+      ]
     }
   ]
 }
