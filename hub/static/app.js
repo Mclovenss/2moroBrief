@@ -5,9 +5,11 @@
     selectedVideo: null, // { bucket, slug }
     selectedDetail: null,
     inspectorTab: 'beats',
+    editingScript: false,
     jobs: [],
     selectedJobId: null,
     cutouts: [],
+    cacheBust: Date.now(),
     form: {
       format: 'short',
       lane: 'tech',
@@ -24,13 +26,22 @@
     el.textContent = msg;
     el.style.display = 'block';
     clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.display = 'none'; }, 3600);
+    el._t = setTimeout(() => { el.style.display = 'none'; }, 3800);
   }
 
   function esc(str) {
     return String(str ?? '').replace(/[&<>"']/g, (m) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[m]));
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
   }
 
   async function api(url, opts = {}) {
@@ -92,6 +103,61 @@
     $('#wrap-source-url').classList.add('hidden');
   });
 
+  // Today's 4-Slot Broadcast Strip
+  async function loadTodaySlots() {
+    const strip = $('#today-slot-strip');
+    if (!strip) return;
+    try {
+      const data = await api('/api/today-slots');
+      strip.innerHTML = (data.slots || []).map((s) => {
+        const pill = s.status === 'published'
+          ? '<span class="badge badge-public">✓ Published</span>'
+          : s.status === 'running'
+            ? '<span class="badge badge-ready pulsing">● Running</span>'
+            : s.status === 'disabled'
+              ? '<span class="badge badge-draft">Paused</span>'
+              : '<span class="badge badge-draft">Scheduled</span>';
+        const body = s.youtube_url
+          ? `<div class="slot-title"><a href="${esc(s.youtube_url)}" target="_blank" rel="noopener">${esc(s.title || s.slug)}</a></div>`
+          : `<div class="slot-title" style="color:var(--muted);">${esc(s.format.toUpperCase())} &middot; ${esc(s.lane.toUpperCase())}</div>`;
+        const action = s.status === 'published' && s.slug
+          ? `<button class="btn btn-sm" data-open-slug="${esc(s.slug)}">Review</button>`
+          : s.status !== 'running'
+            ? `<button class="btn btn-sm btn-primary" data-quick-slot="${esc(s.slot)}">Run Now</button>`
+            : '';
+        return `
+          <div class="slot-tile ${esc(s.status)}">
+            <div class="slot-top">
+              <span class="slot-time">${esc(s.time)} MT</span>
+              ${pill}
+            </div>
+            ${body}
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+              <span class="badge badge-lane">${esc(s.lane)}</span>
+              ${action}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('[data-open-slug]').forEach((b) => b.addEventListener('click', async () => {
+        await loadVideos();
+        const found = state.videos.find((v) => v.slug === b.dataset.openSlug);
+        switchTab('review');
+        if (found) selectVideo(found.bucket, found.slug);
+      }));
+      strip.querySelectorAll('[data-quick-slot]').forEach((b) => b.addEventListener('click', async () => {
+        const res = await api('/api/schedule/run', {
+          method: 'POST',
+          body: JSON.stringify({ slot: b.dataset.quickSlot, privacy: 'public' }),
+        });
+        state.selectedJobId = res.job.id;
+        toast(`Started slot: ${b.dataset.quickSlot}`);
+        pollJobs();
+      }));
+    } catch (_) {}
+  }
+
   // Overview KPIs
   async function loadOverview() {
     try {
@@ -133,14 +199,14 @@
   $('#btn-launch-produce').addEventListener('click', () => launchProduce());
 
   // Breaking News Radar
-  async function scanRadar() {
+  async function scanRadar(forceRefresh = false) {
     const lane = $('#sel-radar-lane').value;
     const days = $('#sel-radar-days').value;
     const q = $('#inp-radar-query').value.trim();
     const list = $('#radar-list');
     list.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;">Scanning live breaking feeds for <strong>${esc(q || lane.toUpperCase())}</strong>...</div>`;
     try {
-      const params = new URLSearchParams({ lane, days, q });
+      const params = new URLSearchParams({ lane, days, q, refresh: forceRefresh ? '1' : '0' });
       const data = await api(`/api/trending?${params.toString()}`);
       if (!data.items.length) {
         list.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;">No breaking stories found in that window. Try <strong>Last 7d</strong> or another query.</div>`;
@@ -180,8 +246,10 @@
       list.innerHTML = `<div style="color:var(--red);padding:16px;">Radar error: ${esc(err.message)}</div>`;
     }
   }
-  $('#btn-scan-radar').addEventListener('click', scanRadar);
-  $('#inp-radar-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') scanRadar(); });
+  $('#btn-scan-radar').addEventListener('click', () => scanRadar(true));
+  $('#inp-radar-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') scanRadar(true); });
+  $('#sel-radar-lane').addEventListener('change', () => scanRadar(false));
+  $('#sel-radar-days').addEventListener('change', () => scanRadar(false));
 
   // Jobs polling
   async function pollJobs() {
@@ -189,10 +257,17 @@
       const data = await api('/api/jobs');
       const prevRunning = state.jobs.some((j) => j.status === 'running');
       state.jobs = data.jobs || [];
-      const nowRunning = state.jobs.some((j) => j.status === 'running');
-      if (prevRunning && !nowRunning) {
+      const runningJob = state.jobs.find((j) => j.status === 'running');
+      document.title = runningJob
+        ? `● [${runningJob.progress}%] 2moroBrief Command Hub`
+        : '2moroBrief Command Hub — YouTube Automation & Review Studio';
+
+      if (prevRunning && !runningJob) {
+        state.cacheBust = Date.now();
         loadOverview();
+        loadTodaySlots();
         loadVideos();
+        if (state.selectedVideo) selectVideo(state.selectedVideo.bucket, state.selectedVideo.slug);
       }
       if (!state.selectedJobId && state.jobs.length) {
         state.selectedJobId = state.jobs[0].id;
@@ -284,7 +359,7 @@
       const active = state.selectedVideo && state.selectedVideo.slug === v.slug && state.selectedVideo.bucket === v.bucket;
       return `
         <div class="video-row ${active ? 'active' : ''}" data-bucket="${esc(v.bucket)}" data-slug="${esc(v.slug)}">
-          ${v.thumbnail_url ? `<img class="video-thumb" src="${esc(v.thumbnail_url)}" alt="" loading="lazy" />` : `<div class="video-thumb"></div>`}
+          ${v.thumbnail_url ? `<img class="video-thumb" src="${esc(v.thumbnail_url)}?t=${state.cacheBust}" alt="" loading="lazy" />` : `<div class="video-thumb"></div>`}
           <div>
             <div class="video-row-title">${esc(v.title)}</div>
             <div class="video-row-meta">
@@ -299,6 +374,7 @@
     }).join('');
 
     el.querySelectorAll('.video-row').forEach((row) => row.addEventListener('click', () => {
+      state.editingScript = false;
       selectVideo(row.dataset.bucket, row.dataset.slug);
     }));
   }
@@ -315,6 +391,7 @@
     try {
       const d = await api(`/api/videos/${bucket}/${encodeURIComponent(slug)}`);
       state.selectedDetail = d;
+      if (!state.cutouts.length) loadCutouts();
       renderInspector();
     } catch (err) {
       box.innerHTML = `<div style="color:var(--red);padding:24px;">Error: ${esc(err.message)}</div>`;
@@ -326,33 +403,101 @@
     if (!d) return;
     const isLong = d.format === 'longform';
     const box = $('#review-inspector');
+    const cb = state.cacheBust;
 
     const publishControls = d.video_id
       ? `
         <a class="btn btn-primary btn-sm" href="${esc(d.youtube_url)}" target="_blank" rel="noopener">Open on YouTube</a>
-        <button class="btn btn-sm ${d.privacy === 'public' ? 'btn-green' : ''}" id="btn-set-public">Set Public</button>
-        <button class="btn btn-sm ${d.privacy === 'unlisted' ? 'btn-amber' : ''}" id="btn-set-unlisted">Set Unlisted</button>
-        <button class="btn btn-sm ${d.privacy === 'private' ? 'btn-primary' : ''}" id="btn-set-private">Set Private</button>
+        <button class="btn btn-sm ${d.privacy === 'public' ? 'btn-green' : ''}" id="btn-set-public">Public</button>
+        <button class="btn btn-sm ${d.privacy === 'unlisted' ? 'btn-amber' : ''}" id="btn-set-unlisted">Unlisted</button>
+        <button class="btn btn-sm ${d.privacy === 'private' ? 'btn-primary' : ''}" id="btn-set-private">Private</button>
       `
       : `
-        <button class="btn btn-green" id="btn-publish-public">Approve &amp; Publish Public</button>
-        <button class="btn btn-primary" id="btn-publish-private">Upload Private</button>
+        <button class="btn btn-green btn-sm" id="btn-publish-public">Approve &amp; Publish Public</button>
+        <button class="btn btn-primary btn-sm" id="btn-publish-private">Upload Private</button>
       `;
 
     let tabBody = '';
     if (state.inspectorTab === 'beats') {
-      tabBody = d.beats.length
-        ? d.beats.map((b) => `
+      const issues = d.coherence_issues || [];
+      const coherenceBanner = issues.length
+        ? `<div class="coherence-warn"><strong>Story Coherence Warnings (${issues.length}):</strong><br/>${issues.map((x) => `• ${esc(x)}`).join('<br/>')}</div>`
+        : `<div class="coherence-ok">✓ Story Coherence Check Passed — clean narrative flow, complete endings, grounded sources.</div>`;
+
+      const editBar = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--muted);">Edit any spoken line and re-render the video without re-scraping sources.</span>
+          <div style="display:flex;gap:8px;">
+            ${state.editingScript
+              ? `<button class="btn btn-sm btn-primary" id="btn-save-script">Save Script</button>
+                 <button class="btn btn-sm btn-green" id="btn-save-rerender">Save &amp; Re-Render MP4</button>
+                 <button class="btn btn-sm" id="btn-cancel-script">Cancel</button>`
+              : `<button class="btn btn-sm" id="btn-edit-script">Edit Script Inline</button>`}
+          </div>
+        </div>
+      `;
+
+      tabBody = coherenceBanner + editBar + (d.beats.length
+        ? d.beats.map((b, idx) => `
             <div class="beat-card">
               <div class="beat-num">Beat ${b.index} &middot; ${esc(b.publisher || 'SOURCE')} ${b.date ? `(${esc(b.date)})` : ''}</div>
-              <div class="beat-spoken">"${esc(b.sentence)}"</div>
+              ${state.editingScript
+                ? `<textarea class="textarea" data-beat-edit="${idx}" style="min-height:66px;margin:8px 0;">${esc(b.sentence)}</textarea>`
+                : `<div class="beat-spoken">"${esc(b.sentence)}"</div>`}
               <div class="beat-excerpt">
                 <strong>Verified Excerpt:</strong> ${esc(b.excerpt || 'N/A')}
                 ${b.url ? `<div style="margin-top:4px;"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div>` : ''}
               </div>
             </div>
           `).join('')
-        : `<div style="color:var(--muted);">No script beats recorded.</div>`;
+        : `<div style="color:var(--muted);">No script beats recorded.</div>`);
+    } else if (state.inspectorTab === 'thumbnail') {
+      const titleWords = (d.title || '').replace(/#[^\s]+/g, '').trim().split(/\s+/).filter(Boolean);
+      const mid = Math.max(1, Math.ceil(Math.min(titleWords.length, 4) / 2));
+      const defL1 = titleWords.slice(0, mid).join(' ').toUpperCase();
+      const defL2 = titleWords.slice(mid, 4).join(' ').toUpperCase();
+      const pkgCutOpts = (d.cutouts || []).map((c) => `<option value="${esc(c.file)}">Video: ${esc(c.subject)} (${esc(c.file)})</option>`).join('');
+      const vaultCutOpts = (state.cutouts || []).map((c) => `<option value="${esc(c.file)}">Vault: ${esc(c.subject)}</option>`).join('');
+
+      tabBody = `
+        <div class="thumb-studio-grid">
+          <div>
+            <div class="kpi-label" style="margin-bottom:8px;">Live Thumbnail Preview</div>
+            ${d.thumbnail_url ? `<a href="${esc(d.thumbnail_url)}?t=${cb}" target="_blank"><img id="thumb-live-img" src="${esc(d.thumbnail_url)}?t=${cb}" style="width:100%;border-radius:12px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">No thumbnail yet</div>'}
+          </div>
+          <div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Headline Line 1</label>
+                <input class="input" id="thumb-line1" value="${esc(defL1)}" placeholder="e.g. SECRET FILES" />
+              </div>
+              <div class="field">
+                <label>Headline Line 2</label>
+                <input class="input" id="thumb-line2" value="${esc(defL2)}" placeholder="e.g. EXPOSED" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Hero Cutout Prop</label>
+              <select class="select" id="thumb-cutout-select">
+                ${pkgCutOpts}
+                ${vaultCutOpts}
+              </select>
+            </div>
+            <div class="field" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" id="thumb-use-evidence" checked />
+              <label for="thumb-use-evidence" style="margin:0;cursor:pointer;">Include faint angled broadsheet evidence collage behind prop</label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <button class="btn btn-primary" id="btn-regen-thumb">Regenerate Thumbnail</button>
+              <label class="btn" style="margin:0;">
+                Upload Custom JPG/PNG
+                <input type="file" id="inp-thumb-upload" accept="image/*" class="hidden" />
+              </label>
+              ${d.video_id ? `<button class="btn btn-green" id="btn-push-thumb-yt">Push Thumbnail Live to YouTube</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
     } else if (state.inspectorTab === 'metadata') {
       tabBody = `
         <div class="field">
@@ -377,38 +522,46 @@
           <label>Auto-Posted Debate Pinned Comment</label>
           <input class="input" id="edit-pinned" value="${esc(d.upload.pinned_comment || '')}" />
         </div>
-        <button class="btn btn-primary" id="btn-save-meta">Save Metadata to upload.json</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btn-save-meta">Save Metadata to upload.json</button>
+          ${d.video_id ? `<button class="btn btn-green" id="btn-push-meta-yt">Save &amp; Push Live to YouTube</button>` : ''}
+        </div>
       `;
     } else {
+      const cutCards = (d.cutouts || []).map((c, idx) => {
+        const imgUrl = `/media/${d.bucket}/${encodeURIComponent(d.slug)}/cutouts/${encodeURIComponent(c.file)}?t=${cb}`;
+        return `
+          <div class="cutout-card">
+            <div class="cutout-stage"><a href="${esc(imgUrl)}" target="_blank"><img src="${esc(imgUrl)}" loading="lazy" /></a></div>
+            <div class="cutout-meta">
+              <div class="cutout-name">Beat ${(c.shot ?? idx) + 1}: ${esc(c.subject || c.file)}</div>
+              <div style="font-size:11px;color:var(--muted);">${esc(c.narrationPhrase ? 'Trigger: "' + c.narrationPhrase + '"' : '')}</div>
+              <div class="inline-swap-row">
+                <input class="input" data-swap-q="${idx}" placeholder="Swap object (e.g. Mars rover)" value="${esc(c.subject || '')}" />
+              </div>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button class="btn btn-sm btn-primary" data-swap-fetch="${idx}" style="flex:1;">Fetch Fresh</button>
+                <label class="btn btn-sm" style="margin:0;">
+                  Upload
+                  <input type="file" data-swap-file="${idx}" accept="image/*" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
       tabBody = `
-        <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;margin-bottom:18px;align-items:start;">
-          <div>
-            <div class="kpi-label" style="margin-bottom:6px;">Custom Thumbnail</div>
-            ${d.thumbnail_url ? `<img src="${esc(d.thumbnail_url)}" style="width:100%;border-radius:10px;border:1px solid var(--border);" />` : 'None'}
-          </div>
-          <div>
-            <div class="kpi-label" style="margin-bottom:6px;">Preview Contact Sheet</div>
-            ${d.contact_sheet_url ? `<a href="${esc(d.contact_sheet_url)}" target="_blank"><img src="${esc(d.contact_sheet_url)}" style="width:100%;border-radius:10px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">Not generated</div>'}
-          </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <div class="kpi-label">Per-Video Cutouts (${(d.cutouts || []).length}) — Swap any beat &amp; Re-Render</div>
+          <button class="btn btn-sm btn-green" id="btn-rerender-qc">Re-Render Video with Current Cutouts</button>
         </div>
-        ${d.cutout_images && d.cutout_images.length ? `
-          <div class="kpi-label" style="margin-bottom:8px;">Per-Video Cutouts (${d.cutout_images.length})</div>
-          <div class="cutout-grid" style="margin-bottom:18px;">
-            ${d.cutout_images.map((u, idx) => {
-              const meta = (d.cutouts || [])[idx] || {};
-              return `
-                <div class="cutout-card">
-                  <div class="cutout-stage"><a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" /></a></div>
-                  <div class="cutout-meta">
-                    <div class="cutout-name">${esc(meta.subject || u.split('/').pop())}</div>
-                    <div style="font-size:11px;color:var(--muted);">${esc(meta.narrationPhrase ? 'Trigger: "' + meta.narrationPhrase + '"' : '')}</div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : ''}
-        ${d.previews.length ? `<div class="kpi-label" style="margin-bottom:8px;">Rendered Shot Stills (${d.previews.length})</div><div class="qc-grid">${d.previews.map((u) => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" /></a>`).join('')}</div>` : ''}
+        <div class="cutout-grid" style="margin-bottom:18px;">${cutCards || '<div style="color:var(--muted);">No cutouts declared.</div>'}</div>
+        <div style="margin-bottom:18px;">
+          <div class="kpi-label" style="margin-bottom:6px;">Preview Contact Sheet</div>
+          ${d.contact_sheet_url ? `<a href="${esc(d.contact_sheet_url)}?t=${cb}" target="_blank"><img src="${esc(d.contact_sheet_url)}?t=${cb}" style="width:100%;max-width:720px;border-radius:10px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">Not generated</div>'}
+        </div>
+        ${d.previews.length ? `<div class="kpi-label" style="margin-bottom:8px;">Rendered Shot Stills (${d.previews.length})</div><div class="qc-grid">${d.previews.map((u) => `<a href="${esc(u)}?t=${cb}" target="_blank"><img src="${esc(u)}?t=${cb}" loading="lazy" /></a>`).join('')}</div>` : ''}
       `;
     }
 
@@ -416,74 +569,228 @@
       <div class="player-stage">
         <div class="video-player-wrap ${isLong ? 'longform' : 'short'}">
           ${d.mp4_url
-            ? `<video controls preload="metadata" poster="${esc(d.thumbnail_url || '')}" src="${esc(d.mp4_url)}"></video>`
+            ? `<video controls preload="metadata" poster="${esc(d.thumbnail_url || '')}?t=${cb}" src="${esc(d.mp4_url)}?t=${cb}"></video>`
             : `<div style="padding:40px;color:var(--muted);">No rendered final.mp4 found.</div>`}
         </div>
         <div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
             ${statusBadge(d.video_id ? (d.privacy === 'public' ? 'live_public' : d.privacy === 'unlisted' ? 'live_unlisted' : 'live_private') : (d.bucket === 'final' ? 'ready_to_publish' : 'draft_rendered'))}
             <span class="badge badge-lane">${esc(d.lane)}</span>
             <span class="badge badge-draft">${esc(isLong ? 'Long-Form 16:9' : 'Short 9:16')}</span>
             <span class="badge badge-draft">${esc(d.musicMood)}</span>
           </div>
           <h2 style="margin:0 0 8px;font-size:20px;line-height:1.3;">${esc(d.title)}</h2>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:14px;font-family:var(--mono);">${esc(d.slug)}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:12px;font-family:var(--mono);overflow-wrap:anywhere;">${esc(d.slug)}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             ${publishControls}
-            <button class="btn btn-sm btn-danger" id="btn-delete-pkg">Delete Local Folder</button>
+            <button class="btn btn-sm" id="btn-rerender-top">Re-Render MP4</button>
+            <button class="btn btn-sm" id="btn-open-folder">Open Folder</button>
+            <button class="btn btn-sm btn-danger" id="btn-delete-pkg">Delete</button>
           </div>
           <div style="font-size:12.5px;color:var(--muted);line-height:1.5;">
             <strong>Beats:</strong> ${d.beats.length} &nbsp;&middot;&nbsp;
-            <strong>Cutouts:</strong> ${(d.cutouts || []).map((c) => esc(c.file)).join(', ') || 'None'}
+            <strong>Cutouts:</strong> ${(d.cutouts || []).length}
           </div>
         </div>
       </div>
 
       <div class="subtabs">
         <button class="subtab-btn ${state.inspectorTab === 'beats' ? 'active' : ''}" data-sub="beats">Script &amp; Sources (${d.beats.length})</button>
-        <button class="subtab-btn ${state.inspectorTab === 'metadata' ? 'active' : ''}" data-sub="metadata">Edit YouTube Metadata</button>
-        <button class="subtab-btn ${state.inspectorTab === 'qc' ? 'active' : ''}" data-sub="qc">Visual QC &amp; Stills</button>
+        <button class="subtab-btn ${state.inspectorTab === 'thumbnail' ? 'active' : ''}" data-sub="thumbnail">Thumbnail Studio</button>
+        <button class="subtab-btn ${state.inspectorTab === 'metadata' ? 'active' : ''}" data-sub="metadata">YouTube Metadata</button>
+        <button class="subtab-btn ${state.inspectorTab === 'qc' ? 'active' : ''}" data-sub="qc">Cutouts &amp; Visual QC</button>
       </div>
 
       <div>${tabBody}</div>
     `;
 
+    // Bind subtabs
     box.querySelectorAll('.subtab-btn').forEach((b) => b.addEventListener('click', () => {
       state.inspectorTab = b.dataset.sub;
       renderInspector();
     }));
 
+    // Top bar handlers
+    const triggerRerender = async () => {
+      try {
+        const res = await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/rerender`, { method: 'POST', body: '{}' });
+        state.selectedJobId = res.job.id;
+        toast(`Re-rendering ${d.slug}...`);
+        switchTab('studio');
+        pollJobs();
+      } catch (err) {
+        toast(`Re-render error: ${err.message}`);
+      }
+    };
+    $('#btn-rerender-top').addEventListener('click', triggerRerender);
+    if ($('#btn-rerender-qc')) $('#btn-rerender-qc').addEventListener('click', triggerRerender);
+
+    $('#btn-open-folder').addEventListener('click', async () => {
+      try {
+        await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/open-folder`, { method: 'POST', body: '{}' });
+        toast('Opened package folder in Explorer');
+      } catch (err) { toast(err.message); }
+    });
+
+    // Script editor handlers
+    if ($('#btn-edit-script')) {
+      $('#btn-edit-script').addEventListener('click', () => { state.editingScript = true; renderInspector(); });
+    }
+    if ($('#btn-cancel-script')) {
+      $('#btn-cancel-script').addEventListener('click', () => { state.editingScript = false; renderInspector(); });
+    }
+    const saveScript = async (andRerender = false) => {
+      const sents = Array.from(box.querySelectorAll('[data-beat-edit]')).map((el) => el.value.trim());
+      try {
+        const res = await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/script`, {
+          method: 'POST',
+          body: JSON.stringify({ sentences: sents }),
+        });
+        state.editingScript = false;
+        toast(res.coherence_issues.length ? `Saved (${res.coherence_issues.length} warning(s))` : 'Script saved cleanly (0 coherence issues)');
+        await selectVideo(d.bucket, d.slug);
+        if (andRerender) await triggerRerender();
+      } catch (err) {
+        toast(`Script save failed: ${err.message}`);
+      }
+    };
+    if ($('#btn-save-script')) $('#btn-save-script').addEventListener('click', () => saveScript(false));
+    if ($('#btn-save-rerender')) $('#btn-save-rerender').addEventListener('click', () => saveScript(true));
+
+    // Thumbnail studio handlers
+    if ($('#btn-regen-thumb')) {
+      $('#btn-regen-thumb').addEventListener('click', async () => {
+        try {
+          toast('Regenerating 2x supersampled thumbnail...');
+          await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/thumbnail`, {
+            method: 'POST',
+            body: JSON.stringify({
+              line1: $('#thumb-line1').value,
+              line2: $('#thumb-line2').value,
+              cutout_file: $('#thumb-cutout-select').value,
+              use_evidence: $('#thumb-use-evidence').checked,
+            }),
+          });
+          state.cacheBust = Date.now();
+          toast('Thumbnail regenerated!');
+          renderInspector();
+          renderVideoList();
+        } catch (err) {
+          toast(`Thumbnail error: ${err.message}`);
+        }
+      });
+    }
+    if ($('#inp-thumb-upload')) {
+      $('#inp-thumb-upload').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const b64 = await fileToDataUrl(file);
+          await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/thumbnail`, {
+            method: 'POST',
+            body: JSON.stringify({ image_b64: b64 }),
+          });
+          state.cacheBust = Date.now();
+          toast('Custom thumbnail uploaded!');
+          renderInspector();
+          renderVideoList();
+        } catch (err) { toast(`Upload error: ${err.message}`); }
+      });
+    }
+    if ($('#btn-push-thumb-yt')) {
+      $('#btn-push-thumb-yt').addEventListener('click', async () => {
+        try {
+          toast('Pushing thumbnail live to YouTube...');
+          await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/push-youtube`, {
+            method: 'POST',
+            body: JSON.stringify({ metadata: false, thumbnail: true }),
+          });
+          toast('Live YouTube thumbnail updated!');
+        } catch (err) { toast(`Push failed: ${err.message}`); }
+      });
+    }
+
+    // Metadata handlers
     const titleInp = $('#edit-title');
     if (titleInp) {
       titleInp.addEventListener('input', () => { $('#title-chars').textContent = titleInp.value.length; });
     }
-    const saveBtn = $('#btn-save-meta');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', async () => {
-        try {
-          await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/metadata`, {
+    const saveMetadata = async (andPushYt = false) => {
+      try {
+        await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/metadata`, {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('#edit-title').value,
+            description: $('#edit-desc').value,
+            tags: $('#edit-tags').value,
+            hashtags: $('#edit-hashtags').value,
+            pinned_comment: $('#edit-pinned').value,
+          }),
+        });
+        if (andPushYt) {
+          toast('Pushing metadata live to YouTube...');
+          await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/push-youtube`, {
             method: 'POST',
-            body: JSON.stringify({
-              title: $('#edit-title').value,
-              description: $('#edit-desc').value,
-              tags: $('#edit-tags').value,
-              hashtags: $('#edit-hashtags').value,
-              pinned_comment: $('#edit-pinned').value,
-            }),
+            body: JSON.stringify({ metadata: true, thumbnail: false }),
           });
+          toast('Saved & pushed metadata LIVE to YouTube!');
+        } else {
           toast('Metadata saved to upload.json');
-          await selectVideo(d.bucket, d.slug);
-          await loadVideos();
-        } catch (err) {
-          toast(`Save failed: ${err.message}`);
         }
-      });
-    }
+        await selectVideo(d.bucket, d.slug);
+        await loadVideos();
+      } catch (err) {
+        toast(`Save failed: ${err.message}`);
+      }
+    };
+    if ($('#btn-save-meta')) $('#btn-save-meta').addEventListener('click', () => saveMetadata(false));
+    if ($('#btn-push-meta-yt')) $('#btn-push-meta-yt').addEventListener('click', () => saveMetadata(true));
 
-    const pubPublic = $('#btn-publish-public');
-    if (pubPublic) pubPublic.addEventListener('click', () => triggerPublish(d.bucket, d.slug, 'public'));
-    const pubPriv = $('#btn-publish-private');
-    if (pubPriv) pubPriv.addEventListener('click', () => triggerPublish(d.bucket, d.slug, 'private'));
+    // Cutout swap handlers
+    box.querySelectorAll('[data-swap-fetch]').forEach((b) => b.addEventListener('click', async () => {
+      const idx = Number(b.dataset.swapFetch);
+      const qInp = box.querySelector(`[data-swap-q="${idx}"]`);
+      const q = (qInp ? qInp.value : '').trim();
+      if (!q) return toast('Enter an object name to fetch.');
+      b.disabled = true;
+      b.textContent = 'Cutting...';
+      try {
+        await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/cutout`, {
+          method: 'POST',
+          body: JSON.stringify({ cutout_index: idx, query: q, subject: q }),
+        });
+        state.cacheBust = Date.now();
+        toast(`Swapped cutout for Beat ${idx + 2}! Click Re-Render MP4 to bake it in.`);
+        await selectVideo(d.bucket, d.slug);
+      } catch (err) {
+        toast(`Swap failed: ${err.message}`);
+        b.disabled = false;
+        b.textContent = 'Fetch Fresh';
+      }
+    }));
+
+    box.querySelectorAll('[data-swap-file]').forEach((inp) => inp.addEventListener('change', async (e) => {
+      const idx = Number(inp.dataset.swapFile);
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const qInp = box.querySelector(`[data-swap-q="${idx}"]`);
+      const subj = (qInp ? qInp.value : file.name).trim();
+      toast('Removing background with local rembg...');
+      try {
+        const b64 = await fileToDataUrl(file);
+        await api(`/api/videos/${d.bucket}/${encodeURIComponent(d.slug)}/cutout`, {
+          method: 'POST',
+          body: JSON.stringify({ cutout_index: idx, subject: subj, image_b64: b64 }),
+        });
+        state.cacheBust = Date.now();
+        toast('Custom cutout isolated! Click Re-Render MP4 to bake it in.');
+        await selectVideo(d.bucket, d.slug);
+      } catch (err) { toast(`Cutout upload failed: ${err.message}`); }
+    }));
+
+    // Publish / privacy / delete
+    if ($('#btn-publish-public')) $('#btn-publish-public').addEventListener('click', () => triggerPublish(d.bucket, d.slug, 'public'));
+    if ($('#btn-publish-private')) $('#btn-publish-private').addEventListener('click', () => triggerPublish(d.bucket, d.slug, 'private'));
 
     const setPriv = (p) => async () => {
       try {
@@ -495,9 +802,7 @@
         await selectVideo(d.bucket, d.slug);
         await loadVideos();
         await loadOverview();
-      } catch (err) {
-        toast(`Privacy change failed: ${err.message}`);
-      }
+      } catch (err) { toast(`Privacy change failed: ${err.message}`); }
     };
     if ($('#btn-set-public')) $('#btn-set-public').addEventListener('click', setPriv('public'));
     if ($('#btn-set-unlisted')) $('#btn-set-unlisted').addEventListener('click', setPriv('unlisted'));
@@ -512,9 +817,7 @@
         state.selectedDetail = null;
         await loadVideos();
         await loadOverview();
-      } catch (err) {
-        toast(`Delete failed: ${err.message}`);
-      }
+      } catch (err) { toast(`Delete failed: ${err.message}`); }
     });
   }
 
@@ -572,6 +875,7 @@
         });
         toast(`Updated ${b.dataset.toggleTask}`);
         loadSchedule();
+        loadTodaySlots();
       }));
       tb.querySelectorAll('[data-run-slot]').forEach((b) => b.addEventListener('click', async () => {
         const res = await api('/api/schedule/run', {
@@ -662,8 +966,60 @@
   $('#inp-cutout-search').addEventListener('input', renderCutouts);
   $('#sel-cutout-lane').addEventListener('change', renderCutouts);
 
+  $('#btn-vault-fetch').addEventListener('click', async () => {
+    const subj = $('#inp-vault-subject').value.trim();
+    if (!subj) return toast('Enter an object name first.');
+    const btn = $('#btn-vault-fetch');
+    btn.disabled = true;
+    btn.textContent = 'Fetching & Cutting...';
+    try {
+      await api('/api/cutouts/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: subj,
+          lanes: [$('#sel-vault-lane').value],
+          keywords: $('#inp-vault-keywords').value,
+        }),
+      });
+      $('#inp-vault-subject').value = '';
+      $('#inp-vault-keywords').value = '';
+      toast(`Added "${subj}" cutout to Vault!`);
+      await loadCutouts();
+    } catch (err) {
+      toast(`Vault fetch failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Auto-Fetch & Cut';
+    }
+  });
+
+  $('#inp-vault-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const subj = $('#inp-vault-subject').value.trim() || file.name.replace(/\.[^.]+$/, '');
+    toast(`Isolating "${subj}" with local rembg...`);
+    try {
+      const b64 = await fileToDataUrl(file);
+      await api('/api/cutouts/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: subj,
+          lanes: [$('#sel-vault-lane').value],
+          keywords: $('#inp-vault-keywords').value,
+          image_b64: b64,
+        }),
+      });
+      $('#inp-vault-subject').value = '';
+      $('#inp-vault-keywords').value = '';
+      toast(`Added "${subj}" to Cutout Vault!`);
+      await loadCutouts();
+    } catch (err) { toast(`Upload failed: ${err.message}`); }
+  });
+
   $('#btn-refresh-all').addEventListener('click', () => {
+    state.cacheBust = Date.now();
     loadOverview();
+    loadTodaySlots();
     loadVideos();
     pollJobs();
     toast('Refreshed hub data');
@@ -671,9 +1027,12 @@
 
   // Boot
   loadOverview();
+  loadTodaySlots();
   loadVideos();
   loadSchedule();
+  loadCutouts();
   pollJobs();
+  scanRadar(false);
   setInterval(pollJobs, 2500);
-  setInterval(loadOverview, 15000);
+  setInterval(() => { loadOverview(); loadTodaySlots(); }, 20000);
 })();

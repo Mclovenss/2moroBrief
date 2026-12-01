@@ -11,10 +11,12 @@ Zero-dependency Python HTTP server (localhost-only 127.0.0.1:8765) powering:
 from __future__ import annotations
 
 import argparse
+import base64
 from collections import deque
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import mimetypes
 import os
@@ -23,11 +25,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
 import uuid
 import webbrowser
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -412,6 +416,11 @@ def get_package_detail(bucket: str, slug: str) -> dict | None:
         "thumbnail_url": f"/media/{bucket}/{slug}/thumbnail.jpg" if (pkg / "thumbnail.jpg").is_file() else None,
         "contact_sheet_url": f"/media/{bucket}/{slug}/preview_contact_sheet.jpg" if (pkg / "preview_contact_sheet.jpg").is_file() else None,
         "beats": beats,
+        "coherence_issues": cloud_autopilot.validate_story_coherence(
+            [b["sentence"] for b in beats],
+            [b["excerpt"] for b in beats],
+            video_format=brief.get("format") or "short",
+        ) if beats else [],
         "shots": brief.get("shots") or [],
         "cutouts": brief.get("cutouts") or [],
         "upload": {
@@ -430,8 +439,18 @@ def get_package_detail(bucket: str, slug: str) -> dict | None:
     }
 
 
-def fetch_trending_stories(lane: str = "tech", max_age_days: int = 3, query: str = "") -> list[dict]:
-    """Pull fresh breaking journalism right now from direct publisher RSS + optional Bing News query."""
+_RADAR_CACHE: dict[tuple[str, int, str], tuple[float, list[dict]]] = {}
+
+
+def fetch_trending_stories(lane: str = "tech", max_age_days: int = 3, query: str = "", force_refresh: bool = False) -> list[dict]:
+    """Pull fresh breaking journalism right now from direct publisher RSS + optional Bing News query (5m cache)."""
+    cache_key = (lane, max_age_days, query.strip().lower())
+    now_ts = time.time()
+    if not force_refresh and cache_key in _RADAR_CACHE:
+        cached_at, cached_items = _RADAR_CACHE[cache_key]
+        if now_ts - cached_at < 300:
+            return cached_items
+
     hist = _read_json(HISTORY_PATH, {"published": []}) or {"published": []}
     past_urls = {cloud_autopilot.canonicalize_url(u) for p in hist.get("published", []) for u in p.get("urls", [])}
     items: list[dict] = []
@@ -458,10 +477,347 @@ def fetch_trending_stories(lane: str = "tech", max_age_days: int = 3, query: str
             "summary": it.get("summary", ""),
             "already_used": u in past_urls,
         })
-    items.sort(key=lambda r: (r["already_used"], r["date"]), reverse=False)
-    # Sort unused first, then newest date first
     items.sort(key=lambda r: (1 if r["already_used"] else 0, -(int(r["date"].replace("-", "")) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["date"]) else 0)))
-    return items[:24]
+    result = items[:24]
+    _RADAR_CACHE[cache_key] = (now_ts, result)
+    return result
+
+
+def get_today_slot_status() -> list[dict]:
+    """Return today's 4 scheduled broadcast slots merged with cloud_history.json and Task Scheduler state."""
+    today_str = date.today().isoformat()
+    hist = _read_json(HISTORY_PATH, {"published": []}) or {"published": []}
+    sched_rows = {t.get("name"): t for t in get_windows_schedule()}
+    slot_defs = [
+        ("morning_short", "7:00 AM", "2moroBrief_01_MorningShort"),
+        ("midday_longform", "11:00 AM", "2moroBrief_02_MiddayLongform"),
+        ("afternoon_short", "3:00 PM", "2moroBrief_03_AfternoonShort"),
+        ("evening_short", "7:00 PM", "2moroBrief_04_EveningShort"),
+    ]
+    out = []
+    for slot_key, time_lbl, task_name in slot_defs:
+        fmt, lane = cloud_autopilot.pick_lane_and_format(slot_key, None, None)
+        pub = cloud_autopilot.slot_already_published_today(hist, slot_key, today_str=today_str)
+        task_info = sched_rows.get(task_name) or {}
+        t_state = task_info.get("state") or "Ready"
+        if pub:
+            status = "published"
+        elif t_state == "Running":
+            status = "running"
+        elif t_state == "Disabled":
+            status = "disabled"
+        else:
+            status = "upcoming"
+        out.append({
+            "slot": slot_key,
+            "time": time_lbl,
+            "format": fmt,
+            "lane": lane,
+            "status": status,
+            "task_state": t_state,
+            "title": (pub or {}).get("title") or "",
+            "video_id": (pub or {}).get("video_id"),
+            "youtube_url": (pub or {}).get("url"),
+            "slug": (pub or {}).get("slug"),
+        })
+    return out
+
+
+def _sync_mirror_file(bucket: str, slug: str, rel_path: str) -> None:
+    src = (_bucket_root(bucket) or RUNS_DIR) / slug / rel_path
+    mirror_dir = (RUNS_DIR if bucket == "final" else FINAL_DIR) / slug
+    if src.is_file() and mirror_dir.is_dir():
+        dst = mirror_dir / rel_path
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+
+
+def regenerate_package_thumbnail(bucket: str, slug: str, body: dict) -> dict:
+    """Regenerate broadcast thumbnail with custom lines/cutout OR save an uploaded custom image."""
+    pkg = _resolve_package(bucket, slug)
+    if pkg is None:
+        raise ValueError("Package not found")
+    brief = _read_json(pkg / "brief.json", {}) or {}
+    fmt = brief.get("format") or ("longform" if "longform" in slug else "short")
+    lane = brief.get("lane") or "uap"
+    thumb_dst = pkg / "thumbnail.jpg"
+    tw, th = (1920, 1080) if fmt == "longform" else (1080, 1920)
+
+    img_b64 = str(body.get("image_b64") or "").strip()
+    if img_b64:
+        if "," in img_b64:
+            img_b64 = img_b64.split(",", 1)[1]
+        raw = base64.b64decode(img_b64)
+        with Image.open(io.BytesIO(raw)) as im:
+            im = im.convert("RGB")
+            # Center-crop to exact target aspect ratio before Lanczos resize
+            src_w, src_h = im.size
+            target_ar = tw / th
+            src_ar = src_w / max(src_h, 1)
+            if src_ar > target_ar:
+                nw = int(src_h * target_ar)
+                left = (src_w - nw) // 2
+                im = im.crop((left, 0, left + nw, src_h))
+            else:
+                nh = int(src_w / target_ar)
+                top = (src_h - nh) // 2
+                im = im.crop((0, top, src_w, top + nh))
+            im.resize((tw, th), Image.Resampling.LANCZOS).save(thumb_dst, "JPEG", quality=92)
+    else:
+        from tools.thumbnail_composer import compose_broadcast_thumbnail
+        line1 = str(body.get("line1") or "").strip().upper()
+        line2 = str(body.get("line2") or "").strip().upper()
+        lines = [ln for ln in (line1, line2) if ln]
+        if not lines:
+            title_words = re.findall(r"[A-Za-z0-9']+", brief.get("title") or slug)[:4]
+            mid = max(1, len(title_words) // 2)
+            lines = [" ".join(title_words[:mid]).upper(), " ".join(title_words[mid:]).upper()]
+            lines = [ln for ln in lines if ln] or [lane.upper(), "FILES"]
+
+        cut_file = str(body.get("cutout_file") or "").strip()
+        cutout_png: Path | None = None
+        if cut_file and _safe_slug(cut_file):
+            if (pkg / "cutouts" / cut_file).is_file():
+                cutout_png = pkg / "cutouts" / cut_file
+            elif (CUTOUTS_DIR / cut_file).is_file():
+                cutout_png = CUTOUTS_DIR / cut_file
+        if cutout_png is None:
+            pkg_cuts = sorted((pkg / "cutouts").glob("*.png")) if (pkg / "cutouts").is_dir() else []
+            cutout_png = pkg_cuts[0] if pkg_cuts else next(CUTOUTS_DIR.glob("*.png"))
+
+        evidence_png: Path | None = None
+        if body.get("use_evidence", True) and (pkg / "captures").is_dir():
+            caps = sorted((pkg / "captures").glob("*.png"))
+            if caps:
+                evidence_png = caps[0]
+
+        compose_broadcast_thumbnail(
+            out_path=thumb_dst,
+            title_lines=lines,
+            cutout_png=cutout_png,
+            video_format=fmt,
+            lane=lane,
+            evidence_png=evidence_png,
+        )
+
+    _sync_mirror_file(bucket, slug, "thumbnail.jpg")
+    return {"ok": True, "thumbnail_url": f"/media/{bucket}/{slug}/thumbnail.jpg?t={int(time.time())}"}
+
+
+def push_live_youtube_update(bucket: str, slug: str, *, push_metadata: bool = True, push_thumbnail: bool = True) -> dict:
+    """Push edited upload.json metadata and/or regenerated thumbnail.jpg live to an already-uploaded YouTube video."""
+    pkg = _resolve_package(bucket, slug)
+    if pkg is None:
+        raise ValueError("Package not found")
+    receipt_path = pkg / "youtube_upload.json"
+    receipt = _read_json(receipt_path, {}) or {}
+    by_slug, _ = _history_index()
+    video_id = receipt.get("video_id") or (by_slug.get(slug) or {}).get("video_id")
+    if not video_id:
+        raise ValueError("This video is not uploaded to YouTube yet. Use Publish first.")
+
+    from googleapiclient.http import MediaFileUpload
+    from scripts.youtube_upload import metadata as build_yt_snippet, service
+
+    yt = service()
+    results: dict = {"ok": True, "video_id": video_id, "updated": []}
+
+    if push_metadata:
+        snippet = build_yt_snippet(pkg)
+        yt.videos().update(part="snippet", body={"id": video_id, "snippet": snippet}).execute()
+        results["updated"].append("metadata")
+        # Keep cloud_history.json title in sync
+        hist = _read_json(HISTORY_PATH, {"version": 1, "published": []}) or {"version": 1, "published": []}
+        for row in hist.get("published", []):
+            if row.get("video_id") == video_id or row.get("slug") == slug:
+                row["title"] = snippet["title"]
+        _write_json(HISTORY_PATH, hist)
+
+    if push_thumbnail and (pkg / "thumbnail.jpg").is_file():
+        media = MediaFileUpload(str(pkg / "thumbnail.jpg"), mimetype="image/jpeg")
+        yt.thumbnails().set(videoId=video_id, media_body=media).execute()
+        results["updated"].append("thumbnail")
+
+    return results
+
+
+def update_package_script(bucket: str, slug: str, sentences_raw: list[str]) -> dict:
+    """Save edited beat sentences into brief.json with live grounding & storytelling coherence checks."""
+    pkg = _resolve_package(bucket, slug)
+    if pkg is None:
+        raise ValueError("Package not found")
+    brief_path = pkg / "brief.json"
+    brief = _read_json(brief_path, {}) or {}
+    sources = brief.get("sources") or []
+    if not isinstance(sentences_raw, list) or len(sentences_raw) != len(sources):
+        raise ValueError(f"Expected exactly {len(sources)} beat sentences.")
+
+    cleaned = [cloud_autopilot.sanitize_spoken_sentence(str(s)) for s in sentences_raw]
+    excerpts = [str(s.get("excerpt") or "") for s in sources]
+    fmt = brief.get("format") or "short"
+    issues = cloud_autopilot.validate_story_coherence(cleaned, excerpts, video_format=fmt)
+
+    full_script = "\n\n".join(cleaned)
+    brief["script"] = full_script
+    # Refresh cutout trigger phrases cleanly so Wav2Vec2 alignment stays locked to edited sentences
+    for cut in brief.get("cutouts") or []:
+        s_idx = int(cut.get("shot", 0))
+        if 0 <= s_idx < len(cleaned):
+            cut["narrationPhrase"] = cloud_autopilot.pick_unique_cutout_phrase(
+                str(cut.get("narrationPhrase") or ""),
+                cleaned[s_idx],
+                full_script,
+            )
+
+    _write_json(brief_path, brief)
+    _sync_mirror_file(bucket, slug, "brief.json")
+    return {"ok": True, "sentences": cleaned, "coherence_issues": issues}
+
+
+def swap_package_cutout(bucket: str, slug: str, body: dict) -> dict:
+    """Replace a beat's cutout via live NASA/Wikimedia search OR uploaded image + local rembg."""
+    pkg = _resolve_package(bucket, slug)
+    if pkg is None:
+        raise ValueError("Package not found")
+    brief_path = pkg / "brief.json"
+    brief = _read_json(brief_path, {}) or {}
+    cutouts = brief.get("cutouts") or []
+    cut_idx = int(body.get("cutout_index", 0))
+    if not (0 <= cut_idx < len(cutouts)):
+        raise ValueError("Invalid cutout_index")
+
+    target_cut = cutouts[cut_idx]
+    cutouts_dir = pkg / "cutouts"
+    cutouts_dir.mkdir(parents=True, exist_ok=True)
+    subject = str(body.get("subject") or body.get("query") or target_cut.get("subject") or "custom prop").strip()[:48]
+    slug_part = re.sub(r"[^a-z0-9]+", "_", subject.lower()).strip("_")[:24] or f"cut{cut_idx}"
+    out_fname = f"beat_{int(target_cut.get('shot', cut_idx)) + 1:02d}_{slug_part}_{int(time.time()) % 10000}.png"
+    dst_png = cutouts_dir / out_fname
+
+    img_b64 = str(body.get("image_b64") or "").strip()
+    if img_b64:
+        from scripts.make_cutout import process_cutout
+        from tools.topic_cutout_fetcher import _is_already_clean_transparent, _pad_transparent_to_1024
+        if "," in img_b64:
+            img_b64 = img_b64.split(",", 1)[1]
+        raw = base64.b64decode(img_b64)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_p = Path(tmp) / "upload.img"
+            raw_p.write_bytes(raw)
+            with Image.open(raw_p) as im:
+                im.load()
+                if _is_already_clean_transparent(im):
+                    _pad_transparent_to_1024(im, dst_png, target_size=1024)
+                else:
+                    process_cutout(raw_p, dst_png, target_size=1024)
+                    with Image.open(dst_png) as cut_im:
+                        _pad_transparent_to_1024(cut_im, dst_png, target_size=1024)
+        provenance = f"Custom user-uploaded cutout ({subject}) isolated via rembg in 2moroBrief Command Hub"
+    else:
+        from tools.topic_cutout_fetcher import fetch_fresh_topic_cutout
+        query = str(body.get("query") or subject).strip()
+        key = ""
+        try:
+            key = cloud_autopilot.load_env_key()
+        except Exception:
+            pass
+        fresh = fetch_fresh_topic_cutout(
+            subject=query,
+            topic_hint=brief.get("title") or query,
+            lane=brief.get("lane") or "tech",
+            out_png=dst_png,
+            used_source_urls=set(),
+            gemini_key=key,
+        )
+        if not fresh or not dst_png.is_file():
+            raise ValueError(f"Could not isolate a clean transparent cutout for '{query}'. Try a more concrete physical object name.")
+        provenance = fresh["provenance"]
+
+    target_cut["file"] = out_fname
+    target_cut["subject"] = subject
+    target_cut["provenance"] = provenance
+    _write_json(brief_path, brief)
+    _sync_mirror_file(bucket, slug, "brief.json")
+    _sync_mirror_file(bucket, slug, f"cutouts/{out_fname}")
+    return {
+        "ok": True,
+        "file": out_fname,
+        "subject": subject,
+        "image_url": f"/media/{bucket}/{slug}/cutouts/{out_fname}?t={int(time.time())}",
+    }
+
+
+def create_vault_cutout(body: dict) -> dict:
+    """Create a brand-new verified 1024px+ transparent cutout and add it to library/cutouts/catalog.json."""
+    subject = str(body.get("subject") or "").strip()[:48]
+    if not subject:
+        raise ValueError("Subject name is required.")
+    lanes = body.get("lanes") if isinstance(body.get("lanes"), list) and body.get("lanes") else ["tech"]
+    kw_raw = body.get("keywords")
+    if isinstance(kw_raw, str):
+        keywords = [k.strip().lower() for k in kw_raw.split(",") if k.strip()]
+    elif isinstance(kw_raw, list):
+        keywords = [str(k).strip().lower() for k in kw_raw if str(k).strip()]
+    else:
+        keywords = re.findall(r"[a-z0-9]{3,}", subject.lower())
+
+    fname_base = re.sub(r"[^a-z0-9]+", "_", subject.lower()).strip("_")[:32] or "custom_prop"
+    out_fname = f"{fname_base}.png"
+    dst_png = CUTOUTS_DIR / out_fname
+    if dst_png.exists():
+        out_fname = f"{fname_base}_{int(time.time()) % 10000}.png"
+        dst_png = CUTOUTS_DIR / out_fname
+
+    img_b64 = str(body.get("image_b64") or "").strip()
+    if img_b64:
+        from scripts.make_cutout import process_cutout
+        from tools.topic_cutout_fetcher import _is_already_clean_transparent, _pad_transparent_to_1024
+        if "," in img_b64:
+            img_b64 = img_b64.split(",", 1)[1]
+        raw = base64.b64decode(img_b64)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_p = Path(tmp) / "vault_upload.img"
+            raw_p.write_bytes(raw)
+            with Image.open(raw_p) as im:
+                im.load()
+                if _is_already_clean_transparent(im):
+                    _pad_transparent_to_1024(im, dst_png, target_size=1024)
+                else:
+                    process_cutout(raw_p, dst_png, target_size=1024)
+                    with Image.open(dst_png) as cut_im:
+                        _pad_transparent_to_1024(cut_im, dst_png, target_size=1024)
+        provenance = f"Custom user-uploaded cutout ({subject}) isolated via rembg in 2moroBrief Command Hub"
+    else:
+        from tools.topic_cutout_fetcher import fetch_fresh_topic_cutout
+        key = ""
+        try:
+            key = cloud_autopilot.load_env_key()
+        except Exception:
+            pass
+        fresh = fetch_fresh_topic_cutout(
+            subject=subject,
+            topic_hint=" ".join(keywords[:4]) or subject,
+            lane=lanes[0],
+            out_png=dst_png,
+            used_source_urls=set(),
+            gemini_key=key,
+        )
+        if not fresh or not dst_png.is_file():
+            raise ValueError(f"Could not find a clean cutout for '{subject}'. Try uploading an image or refining the object name.")
+        provenance = fresh["provenance"]
+
+    cat_path = CUTOUTS_DIR / "catalog.json"
+    catalog = _read_json(cat_path, []) or []
+    entry = {
+        "file": out_fname,
+        "subject": subject,
+        "lanes": lanes,
+        "keywords": keywords or re.findall(r"[a-z0-9]{3,}", subject.lower()),
+        "provenance": provenance,
+    }
+    catalog.append(entry)
+    _write_json(cat_path, catalog)
+    return {"ok": True, "cutout": {**entry, "image_url": f"/cutout-asset/{urllib.parse.quote(out_fname)}"}}
 
 
 def get_windows_schedule() -> list[dict]:
@@ -599,7 +955,7 @@ class HubHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
             return {}
-        raw = self.rfile.read(min(length, 2_000_000))
+        raw = self.rfile.read(min(length, 14_000_000))
         return json.loads(raw.decode("utf-8"))
 
     def _serve_file(self, file_path: Path, allow_range: bool = False) -> None:
@@ -734,12 +1090,17 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._send_json(detail)
             return
 
+        if path == "/api/today-slots":
+            self._send_json({"date": date.today().isoformat(), "slots": get_today_slot_status()})
+            return
+
         if path == "/api/trending":
             lane = (qs.get("lane", ["tech"])[0] or "tech").lower()
             days = int(qs.get("days", ["3"])[0] or 3)
             q = qs.get("q", [""])[0] or ""
+            force = (qs.get("refresh", ["0"])[0] or "0") == "1"
             try:
-                items = fetch_trending_stories(lane=lane, max_age_days=max(1, min(days, 30)), query=q)
+                items = fetch_trending_stories(lane=lane, max_age_days=max(1, min(days, 30)), query=q, force_refresh=force)
                 self._send_json({"lane": lane, "days": days, "query": q, "items": items})
             except Exception as exc:
                 self._send_json({"error": str(exc), "items": []}, status=500)
@@ -903,6 +1264,104 @@ class HubHandler(BaseHTTPRequestHandler):
             try:
                 res = update_live_youtube_privacy(bucket, slug, str(body.get("privacy") or ""))
                 self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        m_thumb = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/thumbnail", path)
+        if m_thumb:
+            bucket, slug = m_thumb.group(1), urllib.parse.unquote(m_thumb.group(2))
+            try:
+                res = regenerate_package_thumbnail(bucket, slug, body)
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        m_push_yt = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/push-youtube", path)
+        if m_push_yt:
+            bucket, slug = m_push_yt.group(1), urllib.parse.unquote(m_push_yt.group(2))
+            try:
+                res = push_live_youtube_update(
+                    bucket,
+                    slug,
+                    push_metadata=bool(body.get("metadata", True)),
+                    push_thumbnail=bool(body.get("thumbnail", True)),
+                )
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        m_script = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/script", path)
+        if m_script:
+            bucket, slug = m_script.group(1), urllib.parse.unquote(m_script.group(2))
+            try:
+                res = update_package_script(bucket, slug, body.get("sentences") or [])
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        m_cut = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/cutout", path)
+        if m_cut:
+            bucket, slug = m_cut.group(1), urllib.parse.unquote(m_cut.group(2))
+            try:
+                res = swap_package_cutout(bucket, slug, body)
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        m_rerender = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/rerender", path)
+        if m_rerender:
+            bucket, slug = m_rerender.group(1), urllib.parse.unquote(m_rerender.group(2))
+            pkg = _resolve_package(bucket, slug)
+            if pkg is None:
+                self._send_json({"error": "Package not found"}, status=404)
+                return
+            work_dir = RUNS_DIR / slug if (RUNS_DIR / slug / "brief.json").is_file() else pkg
+            brief_path = work_dir / "brief.json"
+            if not brief_path.is_file():
+                self._send_json({"error": "brief.json missing in package"}, status=400)
+                return
+            # Re-render via pipeline.py run, auto-sync final.mp4 & preview stills back to Final if promoted
+            rerender_code = (
+                "import shutil, subprocess, sys; from pathlib import Path; "
+                f"wd = Path(r'{str(work_dir)}'); "
+                f"fd = Path(r'{str(FINAL_DIR / slug)}'); "
+                "subprocess.run([sys.executable, 'pipeline.py', 'run', '--brief', str(wd / 'brief.json'), '--run-dir', str(wd)], check=True); "
+                "if fd.is_dir() and fd.resolve() != wd.resolve(): "
+                "  for f in ('final.mp4', 'brief.json', 'preview_contact_sheet.jpg', 'shot_timing.json'): "
+                "    if (wd / f).is_file(): shutil.copy2(wd / f, fd / f); "
+                "  for sub in ('previews', 'cutouts'): "
+                "    if (wd / sub).is_dir(): shutil.copytree(wd / sub, fd / sub, dirs_exist_ok=True); "
+                "print('=== RERENDER COMPLETE ===', flush=True)"
+            )
+            job = JOBS.start_job(
+                kind="rerender",
+                label=f"Re-Render Video: {slug}",
+                cmd=[sys.executable, "-c", rerender_code],
+            )
+            self._send_json({"ok": True, "job": job}, status=202)
+            return
+
+        m_open = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/open-folder", path)
+        if m_open:
+            bucket, slug = m_open.group(1), urllib.parse.unquote(m_open.group(2))
+            pkg = _resolve_package(bucket, slug)
+            if pkg is None:
+                self._send_json({"error": "Package not found"}, status=404)
+                return
+            if os.name == "nt":
+                subprocess.Popen(["explorer", str(pkg)])
+            self._send_json({"ok": True, "path": str(pkg)})
+            return
+
+        if path == "/api/cutouts/create":
+            try:
+                res = create_vault_cutout(body)
+                self._send_json(res, status=201)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=400)
             return

@@ -77,6 +77,9 @@
           <button class="btn" id="btn-refresh-all">Refresh Hub</button>
         </div>
 
+        <!-- Today's 4-Slot Broadcast Strip -->
+        <div class="slot-strip" id="today-slot-strip"></div>
+
         <div class="studio-grid">
           <!-- Creator Card -->
           <div class="card">
@@ -299,11 +302,11 @@
         <div class="topbar">
           <div>
             <h1>Cutout Asset Vault</h1>
-            <p>All verified 1024px+ transparent editorial props used across Shorts, Long-Form, and Thumbnails.</p>
+            <p>Every new video automatically generates fresh NASA/Wikimedia cutouts, and you can also add permanent custom props here.</p>
           </div>
-          <div style="display:flex;gap:8px;">
-            <input class="input" id="inp-cutout-search" placeholder="Search cutout subject or keyword..." style="width:240px;" />
-            <select class="select" id="sel-cutout-lane" style="width:160px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input class="input" id="inp-cutout-search" placeholder="Search cutout subject or keyword..." style="width:220px;" />
+            <select class="select" id="sel-cutout-lane" style="width:150px;">
               <option value="all">All Lanes</option>
               <option value="uap">UAP</option>
               <option value="supernatural">Supernatural</option>
@@ -313,6 +316,32 @@
             </select>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Add New Cutout to Vault (Auto-Fetch or Upload with Local Background Removal)</h2>
+              <div class="card-sub">Automatically isolates onto a verified 1024&times;1024 transparent PNG using <code>rembg</code>.</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.3fr 140px 1.2fr auto auto;gap:10px;align-items:center;">
+            <input class="input" id="inp-vault-subject" placeholder="Object name (e.g. 'James Webb Telescope', 'Stealth Drone')..." />
+            <select class="select" id="sel-vault-lane">
+              <option value="tech">Tech</option>
+              <option value="scifi">Sci-Fi</option>
+              <option value="uap">UAP</option>
+              <option value="supernatural">Unexplained</option>
+              <option value="conspiracy">Conspiracy</option>
+            </select>
+            <input class="input" id="inp-vault-keywords" placeholder="Keywords (comma-separated, optional)" />
+            <button class="btn btn-primary" id="btn-vault-fetch">Auto-Fetch &amp; Cut</button>
+            <label class="btn" style="margin:0;">
+              Upload Image
+              <input type="file" id="inp-vault-file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+
         <div class="cutout-grid" id="cutout-grid"></div>
       </section>
     </main>
