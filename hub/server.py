@@ -29,6 +29,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 from PIL import Image
@@ -51,13 +52,14 @@ STAGE_PATTERNS: list[tuple[str, int, str]] = [
     ("Probing single-topic candidates", 12, "Probing Live Sources (3x Retina)"),
     ("[VERIFIED ", 22, "Verifying Live Article Passages"),
     ("[STORY EDITOR]", 34, "Storytelling & Story Editor Polish"),
-    ("Stage 1/4: capturing screenshots", 46, "Capturing 3x Retina Broadsheet Evidence"),
-    ("captured ", 54, "Evidence Captures Verified"),
-    ("Stage 3/4: deriving frame-exact", 66, "Kokoro Voice & Word Alignment"),
-    ("Aligning caption words", 72, "Aligning Captions & Cutouts"),
-    ("rendering via Remotion", 80, "Rendering Broadcast HD Video"),
-    ("generating preview stills", 88, "Generating QC Preview Stills"),
-    ("=== APPROVED:", 94, "Editorial Audit & Final Promotion"),
+    ("[FRESH CUTOUT OK]", 42, "Isolating Fresh Topic Cutouts"),
+    ("Stage 1/4: capturing screenshots", 52, "Capturing 3x Retina Broadsheet Evidence"),
+    ("captured ", 58, "Evidence Captures Verified"),
+    ("Stage 3/4: deriving frame-exact", 68, "Kokoro Voice & Word Alignment"),
+    ("Aligning caption words", 74, "Aligning Captions & Cutouts"),
+    ("rendering via Remotion", 82, "Rendering Broadcast HD Video"),
+    ("generating preview stills", 90, "Generating QC Preview Stills"),
+    ("=== APPROVED:", 95, "Editorial Audit & Final Promotion"),
     ("=== CLOUD AUTOPILOT COMPLETE ===", 100, "Complete"),
 ]
 
@@ -118,6 +120,7 @@ class JobManager:
         cwd: Path = ROOT,
         env_extra: dict[str, str] | None = None,
         on_success=None,
+        on_finish=None,
     ) -> dict:
         job_id = uuid.uuid4().hex[:10]
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -205,6 +208,12 @@ class JobManager:
                     job["stage"] = f"Error: {exc}"
                     job["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     job["logs"].append(f"[HUB ERROR] {exc}")
+            finally:
+                if on_finish:
+                    try:
+                        on_finish(job)
+                    except Exception:
+                        pass
 
         threading.Thread(target=_worker, daemon=True).start()
         return self.serialize_job(job_id)
@@ -259,6 +268,153 @@ class JobManager:
 
 
 JOBS = JobManager()
+
+
+class StudioQueue:
+    """Sequential multi-video production queue so creators can stack jobs without Remotion collisions."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: list[dict] = []
+
+    def list_items(self) -> list[dict]:
+        with self._lock:
+            return [dict(it) for it in self._items]
+
+    def remove(self, item_id: str) -> bool:
+        with self._lock:
+            before = len(self._items)
+            self._items = [it for it in self._items if it["id"] != item_id]
+            return len(self._items) < before
+
+    def enqueue(self, spec: dict) -> tuple[dict, dict | None]:
+        item = {
+            "id": uuid.uuid4().hex[:8],
+            "format": spec.get("format") if spec.get("format") in ("short", "longform") else "short",
+            "lane": spec.get("lane") if spec.get("lane") in ("uap", "supernatural", "conspiracy", "tech", "scifi") else "tech",
+            "freshness": spec.get("freshness") if spec.get("freshness") in ("auto", "breaking_48h", "breaking_7d", "archival") else "breaking_48h",
+            "mode": spec.get("mode") if spec.get("mode") in ("draft", "private", "public") else "draft",
+            "topic": str(spec.get("topic") or "").strip(),
+            "source_url": str(spec.get("source_url") or "").strip(),
+            "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        with self._lock:
+            self._items.append(item)
+        started_job = self.pump()
+        return item, started_job
+
+    def pump(self) -> dict | None:
+        """If no produce/rerender job is currently running, pop next queued item and start it."""
+        if any(j["status"] == "running" and j["kind"] in ("produce", "rerender", "schedule") for j in JOBS.list_jobs()):
+            return None
+        with self._lock:
+            if not self._items:
+                return None
+            nxt = self._items.pop(0)
+        return _start_produce_job(nxt, on_finish=lambda _j: self.pump())
+
+
+QUEUE = StudioQueue()
+
+
+def _start_produce_job(spec: dict, on_finish=None) -> dict:
+    fmt = spec.get("format") if spec.get("format") in ("short", "longform") else "short"
+    lane = spec.get("lane") if spec.get("lane") in ("uap", "supernatural", "conspiracy", "tech", "scifi") else "tech"
+    freshness = spec.get("freshness") if spec.get("freshness") in ("auto", "breaking_48h", "breaking_7d", "archival") else "breaking_48h"
+    mode = spec.get("mode") if spec.get("mode") in ("draft", "private", "public") else "draft"
+    privacy = "dry_run" if mode == "draft" else mode
+    topic = str(spec.get("topic") or "").strip()
+    source_url = str(spec.get("source_url") or "").strip()
+
+    cmd = [
+        sys.executable,
+        str(ROOT / "scripts" / "cloud_autopilot.py"),
+        "--format", fmt,
+        "--lane", lane,
+        "--privacy", privacy,
+        "--freshness", freshness,
+    ]
+    if topic:
+        cmd += ["--topic", topic]
+    if source_url:
+        cmd += ["--source-url", source_url]
+
+    label_topic = f" — {topic[:44]}" if topic else ""
+    return JOBS.start_job(
+        kind="produce",
+        label=f"Create {fmt.upper()} ({lane.upper()}, {freshness}, {mode}){label_topic}",
+        cmd=cmd,
+        on_finish=on_finish,
+    )
+
+
+def pitch_viral_studio_ideas(lane: str = "tech", freshness: str = "breaking_48h") -> list[dict]:
+    """Use Gemini Flash + live breaking news (or unused archival dossiers) to pitch 4 high-CTR video ideas."""
+    key = cloud_autopilot.load_env_key()
+    hist = _read_json(HISTORY_PATH, {"published": []}) or {"published": []}
+    past_dossiers = {str(p.get("dossier_topic") or "").lower() for p in hist.get("published", [])}
+
+    seeds: list[dict] = []
+    if freshness == "archival" and lane in cloud_autopilot.ARCHIVAL_DOSSIERS:
+        for d in cloud_autopilot.ARCHIVAL_DOSSIERS[lane]:
+            if d["topic"].lower() not in past_dossiers:
+                seeds.append({
+                    "title": d["topic"],
+                    "publisher": "Archive Dossier",
+                    "date": "Archival",
+                    "url": d["urls"][0][1] if d.get("urls") else "",
+                })
+    if not seeds:
+        days = 3 if freshness == "breaking_48h" else 7
+        live = fetch_trending_stories(lane=lane, max_age_days=days, query="")
+        seeds = [it for it in live if not it.get("already_used")][:14] or live[:10]
+
+    if not seeds:
+        return []
+
+    prompt = (
+        f"You are the viral Executive Producer for 2moroBrief ('Unexplained files. Frontier tech.'). "
+        f"Review these real `{lane}` stories and pitch 4 high-retention YouTube video concepts.\n"
+        f"STORIES:\n{json.dumps([{'i': i, 'title': s['title'], 'publisher': s.get('publisher', ''), 'date': s.get('date', '')} for i, s in enumerate(seeds[:12])], indent=2)}\n"
+        "Return strict JSON: {\"ideas\": [{\"seed_index\": 0, \"title\": \"Punchy curiosity-gap title (<=58 chars)\", "
+        "\"angle\": \"1-sentence dramatic documentary hook angle\", \"why_viral\": \"2-4 word retention tag like 'Hidden Navy Proof'\", "
+        "\"recommended_format\": \"short\" or \"longform\"}]}"
+    )
+    resp = None
+    for model in ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.1-flash-lite"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.45, "responseMimeType": "application/json"},
+        }
+        try:
+            req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                raw_txt = json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"].strip()
+            raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.I)
+            resp = json.loads(raw_txt)
+            break
+        except Exception:
+            continue
+    if resp is None:
+        resp = cloud_autopilot.gemini_text_json(key, prompt, temperature=0.45)
+    out = []
+    for row in (resp.get("ideas") or [])[:4]:
+        idx = int(row.get("seed_index", 0))
+        seed = seeds[idx] if 0 <= idx < len(seeds) else seeds[0]
+        out.append({
+            "title": str(row.get("title") or seed["title"]).strip()[:72],
+            "topic": str(seed["title"]).strip()[:120],
+            "angle": str(row.get("angle") or "").strip()[:180],
+            "why_viral": str(row.get("why_viral") or "High Curiosity").strip()[:32],
+            "recommended_format": row.get("recommended_format") if row.get("recommended_format") in ("short", "longform") else "short",
+            "publisher": seed.get("publisher") or "",
+            "date": seed.get("date") or "",
+            "source_url": seed.get("url") or "",
+            "lane": lane,
+            "freshness": freshness,
+        })
+    return out
 
 
 def _history_index() -> tuple[dict[str, dict], dict[str, dict]]:
@@ -508,6 +664,13 @@ def get_today_slot_status() -> list[dict]:
             status = "disabled"
         else:
             status = "upcoming"
+        slug_val = (pub or {}).get("slug")
+        thumb_url = None
+        if slug_val:
+            if (FINAL_DIR / slug_val / "thumbnail.jpg").is_file():
+                thumb_url = f"/media/final/{slug_val}/thumbnail.jpg"
+            elif (RUNS_DIR / slug_val / "thumbnail.jpg").is_file():
+                thumb_url = f"/media/runs/{slug_val}/thumbnail.jpg"
         out.append({
             "slot": slot_key,
             "time": time_lbl,
@@ -518,7 +681,8 @@ def get_today_slot_status() -> list[dict]:
             "title": (pub or {}).get("title") or "",
             "video_id": (pub or {}).get("video_id"),
             "youtube_url": (pub or {}).get("url"),
-            "slug": (pub or {}).get("slug"),
+            "slug": slug_val,
+            "thumbnail_url": thumb_url,
         })
     return out
 
@@ -1061,6 +1225,7 @@ class HubHandler(BaseHTTPRequestHandler):
             videos = list_video_packages()
             analytics = _read_json(ANALYTICS_PATH, {}) or {}
             jobs = JOBS.list_jobs()
+            ch_info = _read_json(Path.home() / ".hermes" / "youtube_channel.json", {}) or {}
             self._send_json({
                 "counts": {
                     "total": len(videos),
@@ -1070,11 +1235,17 @@ class HubHandler(BaseHTTPRequestHandler):
                     "drafts": sum(1 for v in videos if v["status"] in ("draft", "draft_rendered")),
                 },
                 "active_jobs": sum(1 for j in jobs if j["status"] == "running"),
+                "queued_jobs": len(QUEUE.list_items()),
+                "channel": ch_info.get("title") or "@The2moroBrief",
                 "analytics_updated": analytics.get("updated_at"),
                 "top_winners": (analytics.get("top_winners") or [])[:5],
                 "lane_summary": analytics.get("lane_summary") or {},
                 "prompt_guidance": analytics.get("prompt_guidance") or [],
             })
+            return
+
+        if path == "/api/queue":
+            self._send_json({"queue": QUEUE.list_items()})
             return
 
         if path == "/api/videos":
@@ -1157,34 +1328,23 @@ class HubHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/produce":
-            fmt = body.get("format") if body.get("format") in ("short", "longform") else "short"
+            job = _start_produce_job(body, on_finish=lambda _j: QUEUE.pump())
+            self._send_json({"ok": True, "job": job}, status=202)
+            return
+
+        if path == "/api/queue/add":
+            item, started = QUEUE.enqueue(body)
+            self._send_json({"ok": True, "item": item, "started_job": started, "queue": QUEUE.list_items()}, status=202)
+            return
+
+        if path == "/api/studio/pitch-ideas":
             lane = body.get("lane") if body.get("lane") in ("uap", "supernatural", "conspiracy", "tech", "scifi") else "tech"
             freshness = body.get("freshness") if body.get("freshness") in ("auto", "breaking_48h", "breaking_7d", "archival") else "breaking_48h"
-            mode = body.get("mode") if body.get("mode") in ("draft", "private", "public") else "draft"
-            privacy = "dry_run" if mode == "draft" else mode
-            topic = str(body.get("topic") or "").strip()
-            source_url = str(body.get("source_url") or "").strip()
-
-            cmd = [
-                sys.executable,
-                str(ROOT / "scripts" / "cloud_autopilot.py"),
-                "--format", fmt,
-                "--lane", lane,
-                "--privacy", privacy,
-                "--freshness", freshness,
-            ]
-            if topic:
-                cmd += ["--topic", topic]
-            if source_url:
-                cmd += ["--source-url", source_url]
-
-            label_topic = f" — {topic[:44]}" if topic else ""
-            job = JOBS.start_job(
-                kind="produce",
-                label=f"Create {fmt.upper()} ({lane.upper()}, {freshness}, {mode}){label_topic}",
-                cmd=cmd,
-            )
-            self._send_json({"ok": True, "job": job}, status=202)
+            try:
+                ideas = pitch_viral_studio_ideas(lane=lane, freshness=freshness)
+                self._send_json({"ok": True, "lane": lane, "freshness": freshness, "ideas": ideas})
+            except Exception as exc:
+                self._send_json({"error": str(exc), "ideas": []}, status=500)
             return
 
         m_meta = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)/metadata", path)
@@ -1433,6 +1593,11 @@ class HubHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
+        m_q = re.fullmatch(r"/api/queue/([a-f0-9]+)", parsed.path)
+        if m_q:
+            ok = QUEUE.remove(m_q.group(1))
+            self._send_json({"ok": ok, "queue": QUEUE.list_items()}, status=200 if ok else 404)
+            return
         m_vid = re.fullmatch(r"/api/videos/(final|runs)/([^/]+)", parsed.path)
         if not m_vid:
             self._send_json({"error": "Not found"}, status=404)

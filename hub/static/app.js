@@ -7,8 +7,11 @@
     inspectorTab: 'beats',
     editingScript: false,
     jobs: [],
+    queue: [],
     selectedJobId: null,
     cutouts: [],
+    radarLane: 'tech',
+    radarItems: [],
     cacheBust: Date.now(),
     form: {
       format: 'short',
@@ -79,18 +82,38 @@
   }
   $$('.nav-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-  // Pill groups
+  // Pill groups & Viral Presets
+  function setFormValue(groupId, key, val) {
+    state.form[key] = val;
+    const group = $(`#${groupId}`);
+    if (group) {
+      group.querySelectorAll('.choice-pill').forEach((b) => b.classList.toggle('active', b.dataset.val === val));
+    }
+    if (key === 'format') {
+      const badge = $('#badge-est-runtime');
+      if (badge) badge.textContent = val === 'longform' ? '~3m Long-Form' : '~26s Short';
+    }
+    if (key === 'lane') {
+      setRadarLane(val, false);
+    }
+  }
+
+  function setRadarLane(lane, triggerScan = true) {
+    state.radarLane = lane;
+    const tabs = $('#radar-lane-tabs');
+    if (tabs) {
+      tabs.querySelectorAll('[data-rlane]').forEach((b) => b.classList.toggle('active', b.dataset.rlane === lane));
+    }
+    if (triggerScan) scanRadar(false);
+  }
+
   function bindPills(groupId, key) {
     const group = $(`#${groupId}`);
     if (!group) return;
     group.addEventListener('click', (e) => {
       const btn = e.target.closest('.choice-pill');
       if (!btn) return;
-      state.form[key] = btn.dataset.val;
-      group.querySelectorAll('.choice-pill').forEach((b) => b.classList.toggle('active', b === btn));
-      if (key === 'lane') {
-        $('#sel-radar-lane').value = state.form.lane;
-      }
+      setFormValue(groupId, key, btn.dataset.val);
     });
   }
   bindPills('grp-format', 'format');
@@ -98,10 +121,69 @@
   bindPills('grp-freshness', 'freshness');
   bindPills('grp-mode', 'mode');
 
+  const PRESETS = {
+    tech_short: { format: 'short', lane: 'tech', freshness: 'breaking_48h', mode: 'draft', label: 'Breaking Tech Short (48h)' },
+    scifi_short: { format: 'short', lane: 'scifi', freshness: 'breaking_48h', mode: 'draft', label: 'Breaking Space/Sci-Fi Short (48h)' },
+    uap_dossier: { format: 'short', lane: 'uap', freshness: 'archival', mode: 'draft', label: 'Declassified UAP Dossier Short' },
+    mystery_short: { format: 'short', lane: 'supernatural', freshness: 'breaking_7d', mode: 'draft', label: 'Unexplained Mystery Short (7d)' },
+    deep_dive: { format: 'longform', lane: 'conspiracy', freshness: 'archival', mode: 'draft', label: '16:9 Investigative Deep Dive' },
+  };
+  if ($('#preset-bar')) {
+    $('#preset-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      const p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      setFormValue('grp-format', 'format', p.format);
+      setFormValue('grp-lane', 'lane', p.lane);
+      setFormValue('grp-freshness', 'freshness', p.freshness);
+      setFormValue('grp-mode', 'mode', p.mode);
+      scanRadar(false);
+      toast(`Preset loaded: ${p.label}`);
+    });
+  }
+
+  if ($('#radar-lane-tabs')) {
+    $('#radar-lane-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rlane]');
+      if (!btn) return;
+      setRadarLane(btn.dataset.rlane, true);
+    });
+  }
+
   $('#btn-clear-url').addEventListener('click', () => {
     $('#inp-source-url').value = '';
     $('#wrap-source-url').classList.add('hidden');
   });
+
+  // Live Studio Clock & Next Auto Slot Countdown
+  function updateHeroClock() {
+    const now = new Date();
+    const clk = $('#hero-clock');
+    if (clk) {
+      clk.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    const cd = $('#hero-countdown');
+    if (cd) {
+      const slotHours = [7, 11, 15, 19];
+      let target = null;
+      for (const h of slotHours) {
+        const cand = new Date(now);
+        cand.setHours(h, 0, 0, 0);
+        if (cand > now) { target = cand; break; }
+      }
+      if (!target) {
+        target = new Date(now);
+        target.setDate(target.getDate() + 1);
+        target.setHours(7, 0, 0, 0);
+      }
+      const minsTotal = Math.max(0, Math.round((target - now) / 60000));
+      const hh = Math.floor(minsTotal / 60);
+      const mm = minsTotal % 60;
+      const lbl = target.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      cd.textContent = `${lbl} • ${hh}h ${String(mm).padStart(2, '0')}m`;
+    }
+  }
 
   // Today's 4-Slot Broadcast Strip
   async function loadTodaySlots() {
@@ -117,6 +199,9 @@
             : s.status === 'disabled'
               ? '<span class="badge badge-draft">Paused</span>'
               : '<span class="badge badge-draft">Scheduled</span>';
+        const thumb = s.thumbnail_url
+          ? `<img class="slot-mini-thumb" src="${esc(s.thumbnail_url)}?t=${state.cacheBust}" alt="" />`
+          : '';
         const body = s.youtube_url
           ? `<div class="slot-title"><a href="${esc(s.youtube_url)}" target="_blank" rel="noopener">${esc(s.title || s.slug)}</a></div>`
           : `<div class="slot-title" style="color:var(--muted);">${esc(s.format.toUpperCase())} &middot; ${esc(s.lane.toUpperCase())}</div>`;
@@ -131,10 +216,15 @@
               <span class="slot-time">${esc(s.time)} MT</span>
               ${pill}
             </div>
-            ${body}
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-              <span class="badge badge-lane">${esc(s.lane)}</span>
-              ${action}
+            <div class="slot-body">
+              ${thumb}
+              <div style="min-width:0;flex:1;">
+                ${body}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                  <span class="badge badge-lane">${esc(s.lane)}</span>
+                  ${action}
+                </div>
+              </div>
             </div>
           </div>
         `;
@@ -165,9 +255,12 @@
       $('#kpi-public').textContent = d.counts.live_public;
       $('#kpi-ready').textContent = d.counts.ready_to_publish;
       $('#kpi-total').textContent = d.counts.total;
-      $('#kpi-jobs').textContent = d.active_jobs;
+      $('#kpi-jobs').textContent = d.active_jobs + (d.queued_jobs || 0);
       $('#pill-active-jobs').textContent = `${d.active_jobs} jobs`;
       $('#pill-ready-count').textContent = d.counts.ready_to_publish;
+      if (d.channel && $('#hero-channel-badge')) {
+        $('#hero-channel-badge').textContent = `${d.channel} • Live Broadcast Deck`;
+      }
       if (d.analytics_updated) {
         $('#kpi-analytics-age').textContent = `Analytics: ${d.analytics_updated.slice(0, 10)}`;
       }
@@ -176,9 +269,9 @@
     }
   }
 
-  // Launch One-Click Production
-  async function launchProduce(override = {}) {
-    const payload = {
+  // Launch One-Click Production OR Queue
+  function buildProducePayload(override = {}) {
+    return {
       format: override.format || state.form.format,
       lane: override.lane || state.form.lane,
       freshness: override.freshness || state.form.freshness,
@@ -186,8 +279,11 @@
       topic: override.topic !== undefined ? override.topic : $('#inp-topic').value.trim(),
       source_url: override.source_url !== undefined ? override.source_url : $('#inp-source-url').value.trim(),
     };
+  }
+
+  async function launchProduce(override = {}) {
     try {
-      const res = await api('/api/produce', { method: 'POST', body: JSON.stringify(payload) });
+      const res = await api('/api/produce', { method: 'POST', body: JSON.stringify(buildProducePayload(override)) });
       state.selectedJobId = res.job.id;
       toast(`Started: ${res.job.label}`);
       switchTab('studio');
@@ -196,11 +292,137 @@
       toast(`Error: ${err.message}`);
     }
   }
+
+  async function addToQueue(override = {}) {
+    try {
+      const res = await api('/api/queue/add', { method: 'POST', body: JSON.stringify(buildProducePayload(override)) });
+      if (res.started_job) {
+        state.selectedJobId = res.started_job.id;
+        toast(`Queue idle — started immediately: ${res.started_job.label}`);
+      } else {
+        toast(`Added to sequential queue (${(res.queue || []).length} waiting)`);
+      }
+      state.queue = res.queue || [];
+      renderQueue();
+      await pollJobs();
+    } catch (err) {
+      toast(`Queue error: ${err.message}`);
+    }
+  }
+
   $('#btn-launch-produce').addEventListener('click', () => launchProduce());
+  if ($('#btn-add-queue')) $('#btn-add-queue').addEventListener('click', () => addToQueue());
+
+  // AI Executive Producer Idea Pitcher
+  if ($('#btn-pitch-ideas')) {
+    $('#btn-pitch-ideas').addEventListener('click', async () => {
+      const btn = $('#btn-pitch-ideas');
+      const box = $('#pitch-container');
+      btn.disabled = true;
+      btn.textContent = 'Pitching...';
+      box.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);padding:20px;text-align:center;">Gemini Executive Producer is analyzing live <strong>${esc(state.form.lane.toUpperCase())}</strong> stories...</div>`;
+      try {
+        const res = await api('/api/studio/pitch-ideas', {
+          method: 'POST',
+          body: JSON.stringify({ lane: state.form.lane, freshness: state.form.freshness }),
+        });
+        const ideas = res.ideas || [];
+        if (!ideas.length) {
+          box.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);padding:16px;text-align:center;">No fresh story seeds found. Try switching Freshness to <strong>This Week (7d)</strong> or <strong>Archival</strong>.</div>`;
+        } else {
+          box.innerHTML = ideas.map((id, i) => `
+            <div class="pitch-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="badge badge-ready">✨ ${esc(id.why_viral)}</span>
+                <span class="badge badge-draft">${esc(id.recommended_format.toUpperCase())} &middot; ${esc(id.publisher || id.lane)}</span>
+              </div>
+              <div class="pitch-title">${esc(id.title)}</div>
+              <div class="pitch-angle">${esc(id.angle)}</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                <button class="btn btn-sm btn-primary" data-pitch-go="${i}">⚡ Produce Now</button>
+                <button class="btn btn-sm" data-pitch-q="${i}">+ Queue</button>
+                <button class="btn btn-sm" data-pitch-load="${i}">Load Form</button>
+              </div>
+            </div>
+          `).join('');
+
+          box.querySelectorAll('[data-pitch-go]').forEach((b) => b.addEventListener('click', () => {
+            const it = ideas[Number(b.dataset.pitchGo)];
+            launchProduce({ format: it.recommended_format, lane: it.lane, freshness: it.freshness, mode: state.form.mode, topic: it.topic, source_url: it.source_url });
+          }));
+          box.querySelectorAll('[data-pitch-q]').forEach((b) => b.addEventListener('click', () => {
+            const it = ideas[Number(b.dataset.pitchQ)];
+            addToQueue({ format: it.recommended_format, lane: it.lane, freshness: it.freshness, mode: state.form.mode, topic: it.topic, source_url: it.source_url });
+          }));
+          box.querySelectorAll('[data-pitch-load]').forEach((b) => b.addEventListener('click', () => {
+            const it = ideas[Number(b.dataset.pitchLoad)];
+            $('#inp-topic').value = it.topic;
+            if (it.source_url) {
+              $('#inp-source-url').value = it.source_url;
+              $('#wrap-source-url').classList.remove('hidden');
+            }
+            toast('Loaded pitched topic into Creator');
+          }));
+        }
+      } catch (err) {
+        box.innerHTML = `<div style="grid-column:1/-1;color:var(--red);padding:16px;">Pitch error: ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Pitch 4 Viral Ideas';
+      }
+    });
+  }
 
   // Breaking News Radar
+  function renderRadarItems() {
+    const list = $('#radar-list');
+    const hideCovered = $('#chk-hide-covered') && $('#chk-hide-covered').checked;
+    const lane = state.radarLane;
+    const shown = hideCovered ? state.radarItems.filter((it) => !it.already_used) : state.radarItems;
+    if (!shown.length) {
+      list.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;">No breaking stories match this filter. Try unchecking <strong>Fresh only</strong> or switching to <strong>Last 7d</strong>.</div>`;
+      return;
+    }
+    list.innerHTML = shown.map((it, idx) => `
+      <div class="radar-item">
+        <div class="radar-meta">
+          <span><strong>${esc(it.publisher || it.domain)}</strong> &middot; ${esc(it.date)}</span>
+          ${it.already_used ? '<span class="badge badge-draft">Already Covered</span>' : '<span class="badge badge-public">Fresh</span>'}
+        </div>
+        <div class="radar-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></div>
+        ${it.summary ? `<div class="radar-summary">${esc(it.summary)}</div>` : ''}
+        <div class="radar-actions">
+          <button class="btn btn-sm btn-primary" data-radar-short="${idx}">⚡ Short (Draft)</button>
+          <button class="btn btn-sm" data-radar-q="${idx}">+ Queue</button>
+          <button class="btn btn-sm" data-radar-long="${idx}">Long-Form</button>
+          <button class="btn btn-sm" data-radar-load="${idx}">Load</button>
+        </div>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('[data-radar-short]').forEach((b) => b.addEventListener('click', () => {
+      const it = shown[Number(b.dataset.radarShort)];
+      launchProduce({ format: 'short', lane, freshness: 'breaking_48h', mode: 'draft', topic: it.title, source_url: it.url });
+    }));
+    list.querySelectorAll('[data-radar-q]').forEach((b) => b.addEventListener('click', () => {
+      const it = shown[Number(b.dataset.radarQ)];
+      addToQueue({ format: 'short', lane, freshness: 'breaking_48h', mode: 'draft', topic: it.title, source_url: it.url });
+    }));
+    list.querySelectorAll('[data-radar-long]').forEach((b) => b.addEventListener('click', () => {
+      const it = shown[Number(b.dataset.radarLong)];
+      launchProduce({ format: 'longform', lane, freshness: 'breaking_7d', mode: 'draft', topic: it.title, source_url: it.url });
+    }));
+    list.querySelectorAll('[data-radar-load]').forEach((b) => b.addEventListener('click', () => {
+      const it = shown[Number(b.dataset.radarLoad)];
+      $('#inp-topic').value = it.title;
+      $('#inp-source-url').value = it.url;
+      $('#wrap-source-url').classList.remove('hidden');
+      toast('Loaded breaking story into Creator form');
+    }));
+  }
+
   async function scanRadar(forceRefresh = false) {
-    const lane = $('#sel-radar-lane').value;
+    const lane = state.radarLane;
     const days = $('#sel-radar-days').value;
     const q = $('#inp-radar-query').value.trim();
     const list = $('#radar-list');
@@ -208,53 +430,48 @@
     try {
       const params = new URLSearchParams({ lane, days, q, refresh: forceRefresh ? '1' : '0' });
       const data = await api(`/api/trending?${params.toString()}`);
-      if (!data.items.length) {
-        list.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;">No breaking stories found in that window. Try <strong>Last 7d</strong> or another query.</div>`;
-        return;
-      }
-      list.innerHTML = data.items.map((it, idx) => `
-        <div class="radar-item">
-          <div class="radar-meta">
-            <span><strong>${esc(it.publisher || it.domain)}</strong> &middot; ${esc(it.date)}</span>
-            ${it.already_used ? '<span class="badge badge-draft">Already Covered</span>' : '<span class="badge badge-public">Fresh</span>'}
-          </div>
-          <div class="radar-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></div>
-          <div class="radar-actions">
-            <button class="btn btn-sm btn-primary" data-radar-short="${idx}">Create Short (Draft)</button>
-            <button class="btn btn-sm" data-radar-long="${idx}">Create Long-Form</button>
-            <button class="btn btn-sm" data-radar-load="${idx}">Load into Form</button>
-          </div>
-        </div>
-      `).join('');
-
-      list.querySelectorAll('[data-radar-short]').forEach((b) => b.addEventListener('click', () => {
-        const it = data.items[Number(b.dataset.radarShort)];
-        launchProduce({ format: 'short', lane, freshness: 'breaking_48h', mode: 'draft', topic: it.title, source_url: it.url });
-      }));
-      list.querySelectorAll('[data-radar-long]').forEach((b) => b.addEventListener('click', () => {
-        const it = data.items[Number(b.dataset.radarLong)];
-        launchProduce({ format: 'longform', lane, freshness: 'breaking_7d', mode: 'draft', topic: it.title, source_url: it.url });
-      }));
-      list.querySelectorAll('[data-radar-load]').forEach((b) => b.addEventListener('click', () => {
-        const it = data.items[Number(b.dataset.radarLoad)];
-        $('#inp-topic').value = it.title;
-        $('#inp-source-url').value = it.url;
-        $('#wrap-source-url').classList.remove('hidden');
-        toast('Loaded breaking story into Creator form');
-      }));
+      state.radarItems = data.items || [];
+      renderRadarItems();
     } catch (err) {
       list.innerHTML = `<div style="color:var(--red);padding:16px;">Radar error: ${esc(err.message)}</div>`;
     }
   }
   $('#btn-scan-radar').addEventListener('click', () => scanRadar(true));
   $('#inp-radar-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') scanRadar(true); });
-  $('#sel-radar-lane').addEventListener('change', () => scanRadar(false));
   $('#sel-radar-days').addEventListener('change', () => scanRadar(false));
+  if ($('#chk-hide-covered')) $('#chk-hide-covered').addEventListener('change', renderRadarItems);
 
-  // Jobs polling
+  // Queue & Jobs polling
+  function renderQueue() {
+    const wrap = $('#queue-wrap');
+    const list = $('#queue-list');
+    if (!wrap || !list) return;
+    $('#queue-count').textContent = state.queue.length;
+    wrap.classList.toggle('hidden', state.queue.length === 0);
+    list.innerHTML = state.queue.map((it, idx) => `
+      <div class="queue-row">
+        <div>
+          <strong>#${idx + 1} ${esc(it.format.toUpperCase())} &middot; ${esc(it.lane.toUpperCase())}</strong>
+          <span style="color:var(--muted);margin-left:6px;">${esc(it.topic || `Auto (${it.freshness})`)}</span>
+        </div>
+        <button class="btn btn-sm btn-danger" data-rm-q="${esc(it.id)}">Remove</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-rm-q]').forEach((b) => b.addEventListener('click', async () => {
+      const res = await api(`/api/queue/${b.dataset.rmQ}`, { method: 'DELETE' });
+      state.queue = res.queue || [];
+      renderQueue();
+      loadOverview();
+      toast('Removed from queue');
+    }));
+  }
+
   async function pollJobs() {
     try {
-      const data = await api('/api/jobs');
+      const [data, qData] = await Promise.all([api('/api/jobs'), api('/api/queue')]);
+      state.queue = qData.queue || [];
+      renderQueue();
+
       const prevRunning = state.jobs.some((j) => j.status === 'running');
       state.jobs = data.jobs || [];
       const runningJob = state.jobs.find((j) => j.status === 'running');
@@ -295,9 +512,34 @@
     }));
   }
 
+  function updateStepper(progress, status) {
+    const thresholds = [10, 32, 40, 50, 66, 80];
+    $$('#pipeline-stepper .step-node').forEach((node, idx) => {
+      node.classList.remove('done', 'active');
+      if (status === 'succeeded' || progress >= 100) {
+        node.classList.add('done');
+      } else if (progress >= thresholds[idx]) {
+        const nextThresh = thresholds[idx + 1] ?? 100;
+        if (progress >= nextThresh) node.classList.add('done');
+        else if (status === 'running') node.classList.add('active');
+      }
+    });
+  }
+
   function renderActiveJobConsole(job) {
     $('#active-job-stage').innerHTML = `<strong>${esc(job.label)}</strong> &mdash; ${esc(job.stage)} (${job.progress}%)`;
     $('#job-progress-bar').style.width = `${job.progress}%`;
+    updateStepper(job.progress || 0, job.status);
+
+    const elBadge = $('#job-elapsed-badge');
+    if (elBadge && job.started_at) {
+      const startMs = Date.parse(job.started_at);
+      const endMs = job.finished_at ? Date.parse(job.finished_at) : Date.now();
+      const secs = Math.max(0, Math.floor((endMs - startMs) / 1000));
+      elBadge.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+      elBadge.classList.remove('hidden');
+    }
+
     const box = $('#job-console');
     const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
     box.textContent = (job.logs && job.logs.length) ? job.logs.join('\n') : 'Waiting for output...';
@@ -318,6 +560,47 @@
     }
   }
 
+  if ($('#btn-copy-logs')) {
+    $('#btn-copy-logs').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('#job-console').textContent || '');
+        toast('Copied console logs to clipboard');
+      } catch (_) { toast('Could not access clipboard'); }
+    });
+  }
+  if ($('#btn-view-all-review')) {
+    $('#btn-view-all-review').addEventListener('click', () => switchTab('review'));
+  }
+
+  function renderRecentShelf() {
+    const shelf = $('#recent-shelf');
+    if (!shelf) return;
+    const recent = state.videos.filter((v) => v.has_mp4).slice(0, 4);
+    if (!recent.length) {
+      shelf.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);padding:16px;">No rendered videos yet.</div>`;
+      return;
+    }
+    shelf.innerHTML = recent.map((v) => `
+      <div class="recent-card" data-recent-bucket="${esc(v.bucket)}" data-recent-slug="${esc(v.slug)}">
+        <div class="recent-thumb-wrap">
+          ${v.thumbnail_url ? `<img src="${esc(v.thumbnail_url)}?t=${state.cacheBust}" alt="" loading="lazy" />` : ''}
+        </div>
+        <div class="recent-body">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            ${statusBadge(v.status)}
+            <span class="badge badge-lane">${esc(v.lane)}</span>
+          </div>
+          <div class="recent-title">${esc(v.title)}</div>
+          <div style="font-size:11px;color:var(--muted);">${esc(v.date)} &middot; ${esc(v.format === 'longform' ? '16:9' : '9:16')}${v.duration_sec ? ` &bull; ${v.duration_sec}s` : ''}</div>
+        </div>
+      </div>
+    `).join('');
+    shelf.querySelectorAll('.recent-card').forEach((c) => c.addEventListener('click', () => {
+      switchTab('review');
+      selectVideo(c.dataset.recentBucket, c.dataset.recentSlug);
+    }));
+  }
+
   $('#btn-cancel-job').addEventListener('click', async () => {
     if (!state.selectedJobId) return;
     await api(`/api/jobs/${state.selectedJobId}/cancel`, { method: 'POST', body: '{}' });
@@ -331,6 +614,7 @@
       const data = await api('/api/videos');
       state.videos = data.videos || [];
       renderVideoList();
+      renderRecentShelf();
       if (!state.selectedVideo && state.videos.length) {
         selectVideo(state.videos[0].bucket, state.videos[0].slug);
       }
@@ -1026,6 +1310,7 @@
   });
 
   // Boot
+  updateHeroClock();
   loadOverview();
   loadTodaySlots();
   loadVideos();
@@ -1033,6 +1318,7 @@
   loadCutouts();
   pollJobs();
   scanRadar(false);
+  setInterval(updateHeroClock, 1000);
   setInterval(pollJobs, 2500);
   setInterval(() => { loadOverview(); loadTodaySlots(); }, 20000);
 })();
