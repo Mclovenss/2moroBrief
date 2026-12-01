@@ -382,6 +382,36 @@ class LocalAutopilotGuardTests(unittest.TestCase):
         )
         self.assertFalse(fb.rstrip(".").split()[-1].lower() in {"before", "after", "while", "because", "and", "the"})
 
+    def test_topic_cutout_fetcher_title_scoring_and_quality_gates(self):
+        from pathlib import Path
+        import tempfile
+        from PIL import Image, ImageDraw
+        from tools.topic_cutout_fetcher import _check_cutout_quality, _score_candidate_title
+
+        # Bare person portrait name must be rejected when searching for an aircraft/prop
+        self.assertLess(_score_candidate_title("Richard G. Ewers", "F/A-18 Hornet fighter jet", "Pentagon UAP"), 0)
+        self.assertGreater(
+            _score_candidate_title("US Navy F-A-18F Super Hornet launches off USS Nimitz", "F/A-18 Hornet fighter jet", "Pentagon UAP"),
+            4.0,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Full-bleed solid rectangle (failed rembg) must be rejected
+            rect_png = Path(tmp) / "rect.png"
+            im_rect = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+            ImageDraw.Draw(im_rect).rectangle([100, 100, 924, 924], fill=(120, 140, 180, 255))
+            im_rect.save(rect_png)
+            self.assertFalse(_check_cutout_quality(rect_png))
+
+            # 2. Clean isolated non-rectangular silhouette centered with transparent margin must pass
+            obj_png = Path(tmp) / "obj.png"
+            im_obj = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im_obj)
+            d.ellipse([220, 220, 804, 804], fill=(140, 180, 220, 255))
+            d.polygon([(512, 120), (620, 320), (404, 320)], fill=(200, 220, 240, 255))
+            im_obj.save(obj_png)
+            self.assertTrue(_check_cutout_quality(obj_png))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1474,8 +1474,32 @@ def openai_generate_image(prompt: str, size: str = "1024x1024") -> bytes | None:
     return None
 
 
+def huggingface_generate_image(prompt: str) -> bytes | None:
+    """Optional Hugging Face FLUX.1-schnell generation if HF_TOKEN is configured in .env/secrets."""
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if not token:
+        return None
+    url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    body = {"inputs": prompt}
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=75) as resp:
+            ct = (resp.headers.get("Content-Type") or "").lower()
+            data = resp.read()
+            if ct.startswith("image/") and len(data) > 5000:
+                print("  [AI IMAGE OK] Generated via Hugging Face FLUX.1-schnell", flush=True)
+                return data
+    except Exception as exc:
+        print(f"  [HF IMAGE WARN] {exc}", flush=True)
+    return None
+
+
 def generate_bespoke_image(key: str, prompt: str, aspect_ratio: str = "1:1") -> tuple[bytes | None, str]:
-    """Try Gemini Image API first, then optional OpenAI gpt-image-1; returns (bytes, provider)."""
+    """Try Gemini Image API, optional OpenAI gpt-image-1, then optional HF FLUX.1-schnell."""
     img = gemini_generate_image(key, prompt, aspect_ratio=aspect_ratio)
     if img:
         return img, "Gemini Image API"
@@ -1483,6 +1507,9 @@ def generate_bespoke_image(key: str, prompt: str, aspect_ratio: str = "1:1") -> 
     img = openai_generate_image(prompt, size=size)
     if img:
         return img, "OpenAI gpt-image-1"
+    img = huggingface_generate_image(prompt)
+    if img:
+        return img, "Hugging Face FLUX.1-schnell"
     return None, ""
 
 
@@ -2028,14 +2055,26 @@ JSON SCHEMA:
     cutouts_dir = run_dir / "cutouts"
     cutouts_dir.mkdir(parents=True, exist_ok=True)
 
-    # 3. Assign unique, sentence-specific cutouts (try bespoke AI image generation per sentence first;
-    #    if quota-blocked, fall back to sentence-matched non-repeating assets from library/cutouts/)
+    # 3. Create brand-new, topic-relevant cutouts for EVERY beat:
+    #    Tier 1: Bespoke AI Image API (Gemini / OpenAI / HF FLUX if billed/configured) -> rembg
+    #    Tier 2: Fresh per-topic NASA Image Library & Wikimedia Commons open media -> rembg + Vision QC (never reused!)
+    #    Tier 3: Emergency safety-net fallback to library/cutouts/ only if both Tier 1 & Tier 2 return nothing
+    from tools.topic_cutout_fetcher import fetch_fresh_topic_cutout
+
     full_script_str = "\n\n".join(sentences)
     fallback_cutouts = select_library_cutouts_per_sentence(
         lane, beats, sentences, shot_indices, recent_cutouts
     )
+    used_cutout_source_urls: set[str] = {
+        u
+        for p in history.get("published", [])
+        for u in (p.get("cutout_source_urls") or [])
+        if isinstance(u, str)
+    }
+    fresh_cutout_source_urls: list[str] = []
     brief_cutouts = []
     ai_image_available = True
+    topic_label = chosen_dossier_topic or plan.get("title") or lane
     for cut_meta, s_idx in zip(fallback_cutouts, shot_indices):
         beat = beats[s_idx]
         beat_subject = str(beat.get("cutout_subject") or cut_meta["subject"]).strip()[:48]
@@ -2043,8 +2082,15 @@ JSON SCHEMA:
         phrase = pick_unique_cutout_phrase(
             str(beat.get("cutout_phrase") or ""), sentences[s_idx], full_script_str
         )
+        subj_slug = re.sub(r"[^a-z0-9]+", "_", beat_subject.lower()).strip("_")[:28] or f"shot{s_idx}"
+        out_fname = f"beat_{s_idx + 1:02d}_{subj_slug}.png"
+        dst_png = cutouts_dir / out_fname
 
-        # Attempt live per-sentence bespoke AI image generation first (skipped on remaining beats if quota exhausted)
+        chosen_file = None
+        chosen_subject = beat_subject
+        provenance = ""
+
+        # Tier 1: Bespoke AI image generation (skipped on remaining beats if quota exhausted)
         ai_bytes, provider_name = (None, "")
         if ai_image_available:
             gen_prompt = (
@@ -2059,31 +2105,46 @@ JSON SCHEMA:
                 ai_image_available = False
 
         if ai_bytes:
-            subj_slug = re.sub(r"[^a-z0-9]+", "_", beat_subject.lower()).strip("_")[:28] or f"shot{s_idx}"
-            out_fname = f"beat_{s_idx + 1:02d}_{subj_slug}.png"
-            dst_png = cutouts_dir / out_fname
             raw_img = cutouts_dir / f"_raw_{out_fname}"
             raw_img.write_bytes(ai_bytes)
             try:
                 from scripts.make_cutout import process_cutout
                 process_cutout(raw_img, dst_png)
                 chosen_file = out_fname
-                chosen_subject = beat_subject
                 provenance = f"Bespoke sentence-matched editorial illustration generated via {provider_name} on {today_str}"
             except Exception:
-                dst_png = cutouts_dir / cut_meta["file"]
-                shutil.copy2(ROOT / "library" / "cutouts" / cut_meta["file"], dst_png)
-                chosen_file = cut_meta["file"]
-                chosen_subject = cut_meta["subject"]
-                provenance = cut_meta["provenance"]
+                dst_png.unlink(missing_ok=True)
             finally:
                 raw_img.unlink(missing_ok=True)
-        else:
+
+        # Tier 2: Fresh topic-specific NASA / Wikimedia open media isolated locally via rembg + Vision QC
+        if not chosen_file:
+            fresh = fetch_fresh_topic_cutout(
+                subject=beat_subject,
+                topic_hint=topic_label,
+                lane=lane,
+                out_png=dst_png,
+                used_source_urls=used_cutout_source_urls,
+                gemini_key=key,
+            )
+            if fresh and dst_png.is_file():
+                chosen_file = out_fname
+                chosen_subject = beat_subject
+                provenance = fresh["provenance"]
+                if fresh.get("source_url"):
+                    fresh_cutout_source_urls.append(fresh["source_url"])
+                if fresh.get("page_url") and fresh["page_url"] != fresh.get("source_url"):
+                    fresh_cutout_source_urls.append(fresh["page_url"])
+                print(f"  [FRESH CUTOUT OK] {out_fname} <- {fresh['source']}: {fresh['title'][:60]}", flush=True)
+
+        # Tier 3: Emergency safety-net fallback only if Tier 1 & Tier 2 produced nothing usable
+        if not chosen_file:
             dst_png = cutouts_dir / cut_meta["file"]
             shutil.copy2(ROOT / "library" / "cutouts" / cut_meta["file"], dst_png)
             chosen_file = cut_meta["file"]
             chosen_subject = cut_meta["subject"]
             provenance = cut_meta["provenance"]
+            print(f"  [CUTOUT FALLBACK] {chosen_file} (no fresh open cutout passed QC for '{beat_subject}')", flush=True)
 
         brief_cutouts.append({
             "file": chosen_file,
@@ -2331,6 +2392,7 @@ JSON SCHEMA:
         "privacy": upload_result.get("privacy", privacy),
         "urls": [v["url"] for v in verified],
         "cutouts": [c["file"] for c in brief_cutouts],
+        "cutout_source_urls": fresh_cutout_source_urls,
     }
     if privacy != "dry_run":
         history.setdefault("published", []).append(entry)

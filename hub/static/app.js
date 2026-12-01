@@ -391,6 +391,23 @@
             ${d.contact_sheet_url ? `<a href="${esc(d.contact_sheet_url)}" target="_blank"><img src="${esc(d.contact_sheet_url)}" style="width:100%;border-radius:10px;border:1px solid var(--border);" /></a>` : '<div style="color:var(--muted);">Not generated</div>'}
           </div>
         </div>
+        ${d.cutout_images && d.cutout_images.length ? `
+          <div class="kpi-label" style="margin-bottom:8px;">Per-Video Cutouts (${d.cutout_images.length})</div>
+          <div class="cutout-grid" style="margin-bottom:18px;">
+            ${d.cutout_images.map((u, idx) => {
+              const meta = (d.cutouts || [])[idx] || {};
+              return `
+                <div class="cutout-card">
+                  <div class="cutout-stage"><a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" /></a></div>
+                  <div class="cutout-meta">
+                    <div class="cutout-name">${esc(meta.subject || u.split('/').pop())}</div>
+                    <div style="font-size:11px;color:var(--muted);">${esc(meta.narrationPhrase ? 'Trigger: "' + meta.narrationPhrase + '"' : '')}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
         ${d.previews.length ? `<div class="kpi-label" style="margin-bottom:8px;">Rendered Shot Stills (${d.previews.length})</div><div class="qc-grid">${d.previews.map((u) => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" /></a>`).join('')}</div>` : ''}
       `;
     }
