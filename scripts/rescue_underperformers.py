@@ -61,15 +61,8 @@ def find_rescue_candidates(
 
 
 def _get_youtube_client():
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-    from googleapiclient.discovery import build
-
-    token_path = Path.home() / ".hermes" / "youtube_token.json"
-    creds = Credentials.from_authorized_user_info(json.loads(token_path.read_text(encoding="utf-8")))
-    if not creds.valid:
-        creds.refresh(Request())
-    return build("youtube", "v3", credentials=creds)
+    from scripts.youtube_upload import service
+    return service()
 
 
 def _fetch_live_video_stats(yt, video_ids: list[str]) -> dict[str, dict]:
@@ -90,12 +83,23 @@ def _fetch_live_video_stats(yt, video_ids: list[str]) -> dict[str, dict]:
 
 
 def _pick_rescue_cutout(entry: dict) -> Path:
-    cutouts_dir = ROOT / "library" / "cutouts"
+    import pipeline
+    slug = str(entry.get("slug") or "").strip()
+    search_dirs = []
+    if slug:
+        search_dirs.extend([pipeline.FINAL_DIR / slug / "cutouts", ROOT / "runs" / slug / "cutouts"])
+    search_dirs.append(ROOT / "library" / "cutouts")
     for fname in entry.get("cutouts", []):
-        p = cutouts_dir / fname
-        if p.is_file():
-            return p
-    return next(cutouts_dir.glob("*.png"))
+        for d in search_dirs:
+            p = d / fname
+            if p.is_file():
+                return p
+    for d in search_dirs:
+        if d.is_dir():
+            hit = next(d.glob("*.png"), None)
+            if hit:
+                return hit
+    return next((ROOT / "library" / "cutouts").glob("*.png"))
 
 
 def rescue_underperformers(apply: bool = False, max_rescues: int = 2, view_threshold: int = 40) -> list[dict]:
@@ -202,10 +206,12 @@ Return JSON ONLY: {{"new_title": "string", "thumbnail_lines": ["LINE ONE", "LINE
 def main() -> None:
     parser = argparse.ArgumentParser(description="48h Underperformer Title & Thumbnail Rescue")
     parser.add_argument("--apply", action="store_true", help="Apply live YouTube title + thumbnail updates (default is dry-run)")
-    parser.add_argument("--max", type=int, default=2, dest="max_rescues", help="Max videos to rescue per run")
+    parser.add_argument("--dry-run", action="store_true", help="Preview eligible rescues without modifying YouTube (default)")
+    parser.add_argument("--max", "--max-rescues", type=int, default=2, dest="max_rescues", help="Max videos to rescue per run")
     parser.add_argument("--threshold", type=int, default=40, help="View count threshold below which a 48h+ video qualifies")
     args = parser.parse_args()
-    res = rescue_underperformers(apply=args.apply, max_rescues=args.max_rescues, view_threshold=args.threshold)
+    do_apply = bool(args.apply) and not bool(args.dry_run)
+    res = rescue_underperformers(apply=do_apply, max_rescues=args.max_rescues, view_threshold=args.threshold)
     print(json.dumps(res, indent=2))
 
 

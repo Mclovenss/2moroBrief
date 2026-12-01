@@ -1111,49 +1111,64 @@ def agy_oauth_text_json(prompt: str, models: tuple[str, ...] | None = None) -> d
     )
 
     last_err = ""
-    for model in model_list:
-        if not model or model in _QUOTA_BLOCKED_MODELS:
-            continue
-        cmd = [
-            str(agy_exe),
-            "--model", model,
-            "--output-format", "json",
-            "--disable-slash-commands",
-            "--print-timeout", "120s",
-            "--print", wrapped_prompt,
-        ]
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=str(ROOT),
-                env=clean_env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=135,
-            )
-            out_txt = (proc.stdout or "").strip()
-            if proc.returncode != 0 or not out_txt:
-                err_snip = ((proc.stderr or "") + " " + out_txt).strip()[:240]
-                last_err = f"agy/{model} exit={proc.returncode}: {err_snip}"
-                if "quota" in err_snip.lower() or "limit" in err_snip.lower():
-                    _QUOTA_BLOCKED_MODELS.add(model)
+    tmp_prompt_file: Path | None = None
+    effective_prompt = wrapped_prompt
+    if len(wrapped_prompt) > 25000:
+        log_dir = ROOT / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        tmp_prompt_file = log_dir / f"_agy_prompt_{os.getpid()}_{int(time.time() * 1000)}.txt"
+        tmp_prompt_file.write_text(prompt, encoding="utf-8")
+        effective_prompt = (
+            f"Read the file {tmp_prompt_file} once, follow its exact instructions, and return ONLY the requested valid JSON object with zero extra prose. "
+            "Do NOT edit any files or run any shell commands."
+        )
+    try:
+        for model in model_list:
+            if not model or model in _QUOTA_BLOCKED_MODELS:
                 continue
-            envelope = _extract_json_object(out_txt)
-            if envelope.get("status") not in (None, "SUCCESS"):
-                last_err = f"agy/{model} status={envelope.get('status')}"
+            cmd = [
+                str(agy_exe),
+                "--model", model,
+                "--output-format", "json",
+                "--disable-slash-commands",
+                "--print-timeout", "120s",
+                "--print", effective_prompt,
+            ]
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(ROOT),
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=135,
+                )
+                out_txt = (proc.stdout or "").strip()
+                if proc.returncode != 0 or not out_txt:
+                    err_snip = ((proc.stderr or "") + " " + out_txt).strip()[:240]
+                    last_err = f"agy/{model} exit={proc.returncode}: {err_snip}"
+                    if "quota" in err_snip.lower() or "limit" in err_snip.lower():
+                        _QUOTA_BLOCKED_MODELS.add(model)
+                    continue
+                envelope = _extract_json_object(out_txt)
+                if envelope.get("status") not in (None, "SUCCESS"):
+                    last_err = f"agy/{model} status={envelope.get('status')}"
+                    continue
+                inner = envelope.get("response")
+                parsed = inner if isinstance(inner, dict) else _extract_json_object(str(inner or ""))
+                tag = f"agy-oauth:{model}"
+                if tag != _LAST_LOGGED_MODEL:
+                    _LAST_LOGGED_MODEL = tag
+                    print(f"  [AGY OAUTH] Active flagship engine: {model} (Google OAuth — no API key)", flush=True)
+                return parsed
+            except Exception as exc:
+                last_err = f"agy/{model}: {exc}"
                 continue
-            inner = envelope.get("response")
-            parsed = inner if isinstance(inner, dict) else _extract_json_object(str(inner or ""))
-            tag = f"agy-oauth:{model}"
-            if tag != _LAST_LOGGED_MODEL:
-                _LAST_LOGGED_MODEL = tag
-                print(f"  [AGY OAUTH] Active flagship engine: {model} (Google OAuth — no API key)", flush=True)
-            return parsed
-        except Exception as exc:
-            last_err = f"agy/{model}: {exc}"
-            continue
+    finally:
+        if tmp_prompt_file is not None:
+            tmp_prompt_file.unlink(missing_ok=True)
     raise RuntimeError(f"All Antigravity OAuth models failed: {last_err}")
 
 

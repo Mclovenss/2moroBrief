@@ -1204,9 +1204,9 @@
     } catch (_) {}
   }
 
-  async function triggerAction(url, label) {
+  async function triggerAction(url, label, bodyObj = {}) {
     try {
-      const res = await api(url, { method: 'POST', body: '{}' });
+      const res = await api(url, { method: 'POST', body: JSON.stringify(bodyObj) });
       state.selectedJobId = res.job.id;
       toast(label);
       switchTab('studio');
@@ -1216,7 +1216,8 @@
     }
   }
   $('#btn-refresh-analytics').addEventListener('click', () => triggerAction('/api/actions/refresh-analytics', 'Refreshing live YouTube Analytics...'));
-  $('#btn-run-rescue').addEventListener('click', () => triggerAction('/api/actions/rescue', 'Running 48h Underperformer Rescue...'));
+  if ($('#btn-rescue-dry')) $('#btn-rescue-dry').addEventListener('click', () => triggerAction('/api/actions/rescue', 'Previewing 48h Rescue candidates (Dry Run)...', { dry_run: true }));
+  $('#btn-run-rescue').addEventListener('click', () => triggerAction('/api/actions/rescue', 'Applying 48h Underperformer Rescue...', { dry_run: false }));
   $('#btn-run-hygiene').addEventListener('click', () => triggerAction('/api/actions/hygiene', 'Running 14-day disk hygiene...'));
   $('#btn-reload-schedule').addEventListener('click', loadSchedule);
 

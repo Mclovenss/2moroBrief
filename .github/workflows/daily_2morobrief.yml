@@ -199,7 +199,7 @@ jobs:
         run: |
           # 02:00 UTC Monday = 7:00 PM MT Sunday
           if [ "$(date -u +%u)" = "1" ]; then
-            .venv/bin/python scripts/rescue_underperformers.py --max-rescues 2 || echo "[WARN] underperformer rescue skipped (non-fatal)"
+            .venv/bin/python scripts/rescue_underperformers.py --apply --max 2 || echo "[WARN] underperformer rescue skipped (non-fatal)"
           fi
 
       - name: Persist published history to prevent duplicate topics

@@ -97,8 +97,9 @@ try {
         throw "Python venv not found at $PythonExe"
     }
 
-    # Ensure Node, Git, and FFmpeg are available in non-interactive scheduled sessions
+    # Ensure Node, Git, FFmpeg, and Antigravity OAuth CLI (agy) are available in non-interactive scheduled sessions
     $extraPaths = @(
+        "$env:LOCALAPPDATA\agy\bin",
         "C:\Program Files\nodejs",
         "C:\Program Files\Git\cmd",
         "C:\Users\comin\Documents\The Painted Stoic\tools\ffmpeg\bin"
@@ -166,6 +167,7 @@ try {
             Write-Log "Syncing updated cloud_history.json to origin/main..."
             Invoke-LoggedCommand "git" @("add", "cloud_history.json") | Out-Null
             Invoke-LoggedCommand "git" @("commit", "-m", "chore(local-autopilot): record $DateStamp $Slot in cloud_history.json") | Out-Null
+            Invoke-LoggedCommand "git" @("pull", "--rebase", "origin", "main") | Out-Null
             Invoke-LoggedCommand "git" @("push", "origin", "main") | Out-Null
         }
     }

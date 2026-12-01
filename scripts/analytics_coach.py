@@ -20,20 +20,12 @@ OUT_PATH = ROOT / "analytics_insights.json"
 
 
 def refresh_analytics_insights(days: int = 30) -> dict:
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
+    from scripts.youtube_upload import get_creds
 
-    token_path = Path.home() / ".hermes" / "youtube_token.json"
-    if not token_path.is_file():
-        raise FileNotFoundError(f"YouTube OAuth token not found at {token_path}")
-
-    creds = Credentials.from_authorized_user_info(json.loads(token_path.read_text(encoding="utf-8")))
-    if not creds.valid:
-        creds.refresh(Request())
-
-    yt_analytics = build("youtubeAnalytics", "v2", credentials=creds)
-    yt_data = build("youtube", "v3", credentials=creds)
+    creds = get_creds()
+    yt_analytics = build("youtubeAnalytics", "v2", credentials=creds, cache_discovery=False)
+    yt_data = build("youtube", "v3", credentials=creds, cache_discovery=False)
 
     end_d = date.today()
     start_d = end_d - timedelta(days=days)
