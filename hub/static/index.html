@@ -178,8 +178,9 @@
             </div>
 
             <div class="creator-cta-row">
-              <button class="btn btn-primary btn-lg" id="btn-launch-produce">⚡ Launch Production</button>
+              <button class="btn btn-primary btn-lg" id="btn-launch-produce">⚡ Create Video Now</button>
               <button class="btn btn-lg" id="btn-add-queue">+ Queue</button>
+              <button class="btn btn-amber btn-lg" id="btn-queue-5" title="Instantly queue 5 fresh videos sequentially">⚡ Queue 5</button>
             </div>
           </div>
 
@@ -214,6 +215,11 @@
                   <input type="checkbox" id="chk-hide-covered" checked />
                   Fresh
                 </label>
+              </div>
+
+              <div class="radar-instant-bar">
+                <button class="btn btn-sm btn-primary" id="btn-radar-create-top" style="flex:1;">⚡ Create Latest Breaking</button>
+                <button class="btn btn-sm btn-amber" id="btn-radar-queue-5" style="flex:1;">+ Queue Top 5 Breaking</button>
               </div>
 
               <div class="radar-list" id="radar-list">
@@ -265,7 +271,10 @@
             <div class="progress-track"><div class="progress-fill" id="job-progress-bar" style="width:0%;"></div></div>
 
             <div id="queue-wrap" class="hidden">
-              <div class="kpi-label" style="margin-bottom:6px;">Sequential Queue (<span id="queue-count">0</span>)</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <div class="kpi-label">Sequential Queue (<span id="queue-count">0</span>)</div>
+                <button class="btn btn-sm btn-danger" id="btn-clear-queue">Clear Queue</button>
+              </div>
               <div class="queue-list" id="queue-list"></div>
             </div>
 

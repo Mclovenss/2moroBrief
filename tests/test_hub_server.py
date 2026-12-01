@@ -111,6 +111,42 @@ class CommandHubServerTests(unittest.TestCase):
             with urllib.request.urlopen(del_req, timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
 
+            # Verify batch enqueue of 5 videos + DELETE /api/queue clear
+            batch_req = urllib.request.Request(
+                self.base + "/api/queue/batch",
+                data=json.dumps({
+                    "items": [
+                        {"format": "short", "lane": "tech", "freshness": "breaking_48h", "mode": "draft", "topic": f"Batch Story {i}"}
+                        for i in range(1, 6)
+                    ]
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(batch_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 202)
+                bdata = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(bdata["added_count"], 5)
+                self.assertEqual(len(bdata["queue"]), 5)
+
+            clear_req = urllib.request.Request(self.base + "/api/queue", method="DELETE")
+            with urllib.request.urlopen(clear_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                cdata = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(cdata["removed"], 5)
+                self.assertEqual(cdata["queue"], [])
+
+        # Verify schedule time validation rejects bad HH:MM cleanly
+        bad_time_req = urllib.request.Request(
+            self.base + "/api/schedule/time",
+            data=json.dumps({"name": "2moroBrief_01_MorningShort", "time": "25:99"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(bad_time_req, timeout=5)
+        self.assertEqual(ctx.exception.code, 400)
+
     def test_subdomain_blocking_and_clean_archival_dossiers(self):
         self.assertTrue(cloud_autopilot.is_blocked_domain("yahoo.com"))
         self.assertTrue(cloud_autopilot.is_blocked_domain("finance.yahoo.com"))

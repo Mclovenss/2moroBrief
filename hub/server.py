@@ -288,6 +288,12 @@ class StudioQueue:
             self._items = [it for it in self._items if it["id"] != item_id]
             return len(self._items) < before
 
+    def clear(self) -> int:
+        with self._lock:
+            n = len(self._items)
+            self._items.clear()
+            return n
+
     def enqueue(self, spec: dict) -> tuple[dict, dict | None]:
         item = {
             "id": uuid.uuid4().hex[:8],
@@ -303,6 +309,27 @@ class StudioQueue:
             self._items.append(item)
         started_job = self.pump()
         return item, started_job
+
+    def enqueue_many(self, specs: list[dict]) -> tuple[list[dict], dict | None]:
+        items: list[dict] = []
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for spec in specs[:12]:
+            if not isinstance(spec, dict):
+                continue
+            items.append({
+                "id": uuid.uuid4().hex[:8],
+                "format": spec.get("format") if spec.get("format") in ("short", "longform") else "short",
+                "lane": spec.get("lane") if spec.get("lane") in ("uap", "supernatural", "conspiracy", "tech", "scifi") else "tech",
+                "freshness": spec.get("freshness") if spec.get("freshness") in ("auto", "breaking_48h", "breaking_7d", "archival") else "breaking_48h",
+                "mode": spec.get("mode") if spec.get("mode") in ("draft", "private", "public") else "draft",
+                "topic": str(spec.get("topic") or "").strip(),
+                "source_url": str(spec.get("source_url") or "").strip(),
+                "added_at": now,
+            })
+        with self._lock:
+            self._items.extend(items)
+        started_job = self.pump()
+        return items, started_job
 
     def pump(self) -> dict | None:
         """If no produce/rerender job is currently running, pop next queued item and start it."""
@@ -645,23 +672,35 @@ def fetch_trending_stories(lane: str = "tech", max_age_days: int = 3, query: str
     return result
 
 
+def _format_hhmm_12h(hhmm: str, fallback: str) -> str:
+    m = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)", (hhmm or "").strip())
+    if not m:
+        return fallback
+    h, mins = int(m.group(1)), int(m.group(2))
+    ampm = "AM" if h < 12 else "PM"
+    h12 = h % 12 or 12
+    return f"{h12}:{mins:02d} {ampm}"
+
+
 def get_today_slot_status() -> list[dict]:
     """Return today's 4 scheduled broadcast slots merged with cloud_history.json and Task Scheduler state."""
     today_str = date.today().isoformat()
     hist = _read_json(HISTORY_PATH, {"published": []}) or {"published": []}
     sched_rows = {t.get("name"): t for t in get_windows_schedule()}
     slot_defs = [
-        ("morning_short", "7:00 AM", "2moroBrief_01_MorningShort"),
-        ("midday_longform", "11:00 AM", "2moroBrief_02_MiddayLongform"),
-        ("afternoon_short", "3:00 PM", "2moroBrief_03_AfternoonShort"),
-        ("evening_short", "7:00 PM", "2moroBrief_04_EveningShort"),
+        ("morning_short", "07:00", "7:00 AM", "2moroBrief_01_MorningShort"),
+        ("midday_longform", "11:00", "11:00 AM", "2moroBrief_02_MiddayLongform"),
+        ("afternoon_short", "15:00", "3:00 PM", "2moroBrief_03_AfternoonShort"),
+        ("evening_short", "19:00", "7:00 PM", "2moroBrief_04_EveningShort"),
     ]
     out = []
-    for slot_key, time_lbl, task_name in slot_defs:
+    for slot_key, def_24, def_lbl, task_name in slot_defs:
         fmt, lane = cloud_autopilot.pick_lane_and_format(slot_key, None, None)
         pub = cloud_autopilot.slot_already_published_today(hist, slot_key, today_str=today_str)
         task_info = sched_rows.get(task_name) or {}
         t_state = task_info.get("state") or "Ready"
+        time_24 = task_info.get("time_24") or def_24
+        time_lbl = _format_hhmm_12h(time_24, def_lbl)
         if pub:
             status = "published"
         elif t_state == "Running":
@@ -679,7 +718,9 @@ def get_today_slot_status() -> list[dict]:
                 thumb_url = f"/media/runs/{slug_val}/thumbnail.jpg"
         out.append({
             "slot": slot_key,
+            "task_name": task_name,
             "time": time_lbl,
+            "time_24": time_24,
             "format": fmt,
             "lane": lane,
             "status": status,
@@ -1001,7 +1042,7 @@ def create_vault_cutout(body: dict) -> dict:
 
 
 def get_windows_schedule() -> list[dict]:
-    """Read live status of the 4 \2moroBrief\ Windows Scheduled Tasks."""
+    """Read live status and daily trigger time of the 4 \\2moroBrief\\ Windows Scheduled Tasks."""
     if os.name != "nt":
         return []
     ps = (
@@ -1009,10 +1050,13 @@ def get_windows_schedule() -> list[dict]:
         "$out = @(); "
         "foreach ($t in $tasks) { "
         "  $info = Get-ScheduledTaskInfo -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction SilentlyContinue; "
+        "  $sb = if ($t.Triggers -and $t.Triggers.Count -gt 0) { [string]$t.Triggers[0].StartBoundary } else { '' }; "
+        "  $t24 = if ($sb -match 'T(\\d{2}:\\d{2})') { $Matches[1] } else { '' }; "
         "  $out += [pscustomobject]@{ "
         "    name = $t.TaskName; "
         "    state = [string]$t.State; "
         "    description = $t.Description; "
+        "    time_24 = $t24; "
         "    next_run = if ($info.NextRunTime -and $info.NextRunTime.Year -gt 2000) { $info.NextRunTime.ToString('yyyy-MM-dd HH:mm') } else { '' }; "
         "    last_run = if ($info.LastRunTime -and $info.LastRunTime.Year -gt 2000) { $info.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { '' }; "
         "    last_result = $info.LastTaskResult "
@@ -1037,6 +1081,21 @@ def toggle_windows_task(task_name: str, enable: bool) -> dict:
     ps = f"{cmdlet} -TaskPath '\\2moroBrief\\' -TaskName '{task_name}' | Out-Null"
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True, text=True, timeout=12)
     return {"ok": True, "task": task_name, "enabled": enable}
+
+
+def update_windows_task_time(task_name: str, time_24: str) -> dict:
+    """Update the daily trigger time (HH:MM 24h) of a \\2moroBrief\\ Windows Scheduled Task."""
+    if not re.fullmatch(r"2moroBrief_[A-Za-z0-9_]+", task_name):
+        raise ValueError("Invalid task name")
+    t_clean = (time_24 or "").strip()
+    if not re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)", t_clean):
+        raise ValueError("Time must be in HH:MM 24-hour format (e.g. 08:30 or 16:00).")
+    ps = (
+        f"$trig = New-ScheduledTaskTrigger -Daily -At '{t_clean}'; "
+        f"Set-ScheduledTask -TaskPath '\\2moroBrief\\' -TaskName '{task_name}' -Trigger $trig | Out-Null"
+    )
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True, text=True, timeout=12)
+    return {"ok": True, "task": task_name, "time_24": t_clean, "time_12": _format_hhmm_12h(t_clean, t_clean)}
 
 
 def update_live_youtube_privacy(bucket: str, slug: str, new_privacy: str) -> dict:
@@ -1365,6 +1424,15 @@ class HubHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "item": item, "started_job": started, "queue": QUEUE.list_items()}, status=202)
             return
 
+        if path == "/api/queue/batch":
+            raw_items = body.get("items")
+            if not isinstance(raw_items, list) or not raw_items:
+                self._send_json({"error": "items must be a non-empty list"}, status=400)
+                return
+            items, started = QUEUE.enqueue_many(raw_items)
+            self._send_json({"ok": True, "added_count": len(items), "items": items, "started_job": started, "queue": QUEUE.list_items()}, status=202)
+            return
+
         if path == "/api/studio/pitch-ideas":
             lane = body.get("lane") if body.get("lane") in ("uap", "supernatural", "conspiracy", "tech", "scifi") else "tech"
             freshness = body.get("freshness") if body.get("freshness") in ("auto", "breaking_48h", "breaking_7d", "archival") else "breaking_48h"
@@ -1620,6 +1688,14 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(exc)}, status=400)
             return
 
+        if path == "/api/schedule/time":
+            try:
+                res = update_windows_task_time(str(body.get("name") or ""), str(body.get("time") or ""))
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
         if path == "/api/schedule/run":
             if _has_active_render_job():
                 self._send_json({"error": "Another video render is already running. Wait for it to finish or cancel it first."}, status=409)
@@ -1679,6 +1755,10 @@ class HubHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/api/queue":
+            removed = QUEUE.clear()
+            self._send_json({"ok": True, "removed": removed, "queue": []})
+            return
         m_q = re.fullmatch(r"/api/queue/([a-f0-9]+)", parsed.path)
         if m_q:
             ok = QUEUE.remove(m_q.group(1))

@@ -447,9 +447,51 @@ a:hover { text-decoration: underline; }
 
 .creator-cta-row {
   display: grid;
-  grid-template-columns: 1.8fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1.55fr 0.85fr 0.95fr;
+  gap: 8px;
   margin-top: 6px;
+}
+.creator-cta-row .btn-lg {
+  padding: 12px 12px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.radar-instant-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sched-time-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(12, 18, 34, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 10px;
+}
+.sched-time-editor label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.time-input {
+  background: #060a14;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 8px;
+  color-scheme: dark;
+}
+.time-input:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 .pill-compact {

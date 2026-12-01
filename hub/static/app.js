@@ -12,6 +12,7 @@
     cutouts: [],
     radarLane: 'tech',
     radarItems: [],
+    slotTimes24: ['07:00', '11:00', '15:00', '19:00'],
     cacheBust: Date.now(),
     form: {
       format: 'short',
@@ -123,6 +124,9 @@
       { group: 'Preset', title: 'Load Preset: Space / Sci-Fi Short (48h)', sub: 'Short 9:16 · Sci-Fi · 48h Breaking', run: () => { switchTab('studio'); applyPreset('scifi_short'); } },
       { group: 'Preset', title: 'Load Preset: Declassified UAP Dossier', sub: 'Short 9:16 · UAP · Archival', run: () => { switchTab('studio'); applyPreset('uap_dossier'); } },
       { group: 'Preset', title: 'Load Preset: 16:9 Investigative Deep Dive', sub: 'Long-Form 16:9 · FOIA · Archival', run: () => { switchTab('studio'); applyPreset('deep_dive'); } },
+      { group: 'Action', title: '⚡ Create Latest Breaking Story Now', sub: 'Produce the #1 freshest story from Breaking Radar immediately', run: () => { switchTab('studio'); createLatestBreaking(); } },
+      { group: 'Action', title: '⚡ Queue 5 Fresh Videos Instantly', sub: 'Start #1 now and queue 4 more sequentially', run: () => { switchTab('studio'); queueFiveVideos(false); } },
+      { group: 'Action', title: 'Adjust Daily Schedule Times', sub: 'Change Windows Task Scheduler run times for all 4 slots', run: () => switchTab('autopilot') },
       { group: 'Action', title: 'Refresh Live YouTube Analytics', sub: 'Pull latest views & retention insights', run: () => triggerAction('/api/actions/refresh-analytics', 'Refreshing live YouTube Analytics...') },
       { group: 'Action', title: 'Preview 48h Underperformer Rescue (Dry Run)', sub: 'Check stalled videos without applying', run: () => triggerAction('/api/actions/rescue', 'Previewing 48h Rescue candidates (Dry Run)...', { dry_run: true }) },
       { group: 'Action', title: 'Clean Disk (14-Day Hygiene)', sub: 'Prune old draft folders safely', run: () => triggerAction('/api/actions/hygiene', 'Running 14-day disk hygiene...') },
@@ -371,17 +375,24 @@
     }
     const cd = $('#hero-countdown');
     if (cd) {
-      const slotHours = [7, 11, 15, 19];
+      const parsed = (state.slotTimes24 || ['07:00', '11:00', '15:00', '19:00'])
+        .map((t) => {
+          const m = /^(\d{2}):(\d{2})$/.exec(t || '');
+          return m ? [Number(m[1]), Number(m[2])] : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
+      const times = parsed.length ? parsed : [[7, 0], [11, 0], [15, 0], [19, 0]];
       let target = null;
-      for (const h of slotHours) {
+      for (const [h, m] of times) {
         const cand = new Date(now);
-        cand.setHours(h, 0, 0, 0);
+        cand.setHours(h, m, 0, 0);
         if (cand > now) { target = cand; break; }
       }
       if (!target) {
         target = new Date(now);
         target.setDate(target.getDate() + 1);
-        target.setHours(7, 0, 0, 0);
+        target.setHours(times[0][0], times[0][1], 0, 0);
       }
       const minsTotal = Math.max(0, Math.round((target - now) / 60000));
       const hh = Math.floor(minsTotal / 60);
@@ -398,6 +409,11 @@
     try {
       const data = await api('/api/today-slots');
       const slots = data.slots || [];
+      const activeTimes = slots.filter((s) => s.task_state !== 'Disabled' && s.time_24).map((s) => s.time_24);
+      if (activeTimes.length) {
+        state.slotTimes24 = activeTimes;
+        updateHeroClock();
+      }
       const pubCount = slots.filter((s) => s.status === 'published').length;
       const pill = $('#slots-summary-pill');
       if (pill) pill.textContent = `${pubCount}/${slots.length || 4}`;
@@ -526,8 +542,115 @@
     }
   }
 
+  async function queueBatchSpecs(specs, label = 'Batch') {
+    if (!specs.length) return toast('No stories available to queue.');
+    try {
+      const res = await api('/api/queue/batch', {
+        method: 'POST',
+        body: JSON.stringify({ items: specs }),
+      });
+      if (res.started_job) {
+        state.selectedJobId = res.started_job.id;
+        toast(`${label}: started #1 immediately + ${(res.queue || []).length} queued next!`);
+      } else {
+        toast(`${label}: added ${res.added_count} videos to sequential queue (${(res.queue || []).length} waiting)`);
+      }
+      state.queue = res.queue || [];
+      renderQueue();
+      setPipelineExpanded(true);
+      await pollJobs();
+      await loadOverview();
+    } catch (err) {
+      toast(`Batch queue error: ${err.message}`);
+    }
+  }
+
+  function getFreshRadarStories() {
+    const fresh = (state.radarItems || []).filter((it) => !it.already_used);
+    return fresh.length ? fresh : (state.radarItems || []);
+  }
+
+  async function createLatestBreaking() {
+    const pool = getFreshRadarStories();
+    if (!pool.length) {
+      toast('Scanning Breaking Radar first...');
+      await scanRadar(true);
+    }
+    const latest = getFreshRadarStories()[0];
+    if (!latest) return toast('No breaking stories found in this lane yet.');
+    await launchProduce({
+      format: state.form.format,
+      lane: state.radarLane,
+      freshness: 'breaking_48h',
+      mode: state.form.mode,
+      topic: latest.title,
+      source_url: latest.url,
+    });
+  }
+
+  async function queueFiveVideos(fromRadarOnly = false) {
+    let pool = getFreshRadarStories();
+    if (!pool.length) {
+      await scanRadar(true);
+      pool = getFreshRadarStories();
+    }
+    const specs = [];
+    const seenUrls = new Set();
+    const lane = fromRadarOnly ? state.radarLane : state.form.lane;
+    const baseTopic = !fromRadarOnly ? $('#inp-topic').value.trim() : '';
+    const baseUrl = !fromRadarOnly ? $('#inp-source-url').value.trim() : '';
+
+    if (baseTopic) {
+      specs.push(buildProducePayload({ topic: baseTopic, source_url: baseUrl }));
+      if (baseUrl) seenUrls.add(baseUrl);
+    }
+
+    for (const it of pool) {
+      if (specs.length >= 5) break;
+      if (it.url && seenUrls.has(it.url)) continue;
+      if (it.url) seenUrls.add(it.url);
+      specs.push({
+        format: state.form.format,
+        lane: fromRadarOnly ? state.radarLane : lane,
+        freshness: fromRadarOnly ? 'breaking_48h' : state.form.freshness,
+        mode: state.form.mode,
+        topic: it.title,
+        source_url: it.url,
+      });
+    }
+
+    // Fill any remaining slots up to 5 with auto-selected diverse lanes if radar had < 5 items
+    const fallbackLanes = [lane, 'tech', 'scifi', 'uap', 'supernatural', 'conspiracy'];
+    let fi = 0;
+    while (specs.length < 5) {
+      specs.push({
+        format: state.form.format,
+        lane: fallbackLanes[fi % fallbackLanes.length],
+        freshness: state.form.freshness,
+        mode: state.form.mode,
+        topic: '',
+        source_url: '',
+      });
+      fi += 1;
+    }
+
+    await queueBatchSpecs(specs, fromRadarOnly ? 'Top 5 Breaking' : '5-Video Batch');
+  }
+
   $('#btn-launch-produce').addEventListener('click', () => launchProduce());
   if ($('#btn-add-queue')) $('#btn-add-queue').addEventListener('click', () => addToQueue());
+  if ($('#btn-queue-5')) $('#btn-queue-5').addEventListener('click', () => queueFiveVideos(false));
+  if ($('#btn-radar-create-top')) $('#btn-radar-create-top').addEventListener('click', () => createLatestBreaking());
+  if ($('#btn-radar-queue-5')) $('#btn-radar-queue-5').addEventListener('click', () => queueFiveVideos(true));
+  if ($('#btn-clear-queue')) {
+    $('#btn-clear-queue').addEventListener('click', async () => {
+      const res = await api('/api/queue', { method: 'DELETE' });
+      state.queue = res.queue || [];
+      renderQueue();
+      loadOverview();
+      toast(`Cleared ${res.removed || 0} queued video(s)`);
+    });
+  }
 
   // AI Executive Producer Idea Pitcher
   if ($('#btn-pitch-ideas')) {
@@ -1464,6 +1587,7 @@
         const isOn = t.state === 'Ready' || t.state === 'Running';
         const slot = SLOT_MAP[t.name] || 'morning_short';
         const cleanTitle = t.name.replace(/^2moroBrief_\d+_/, '').replace(/([A-Z])/g, ' $1').trim();
+        const t24 = t.time_24 || '07:00';
         return `
           <div class="sched-card ${isOn ? 'active-slot' : ''}">
             <div class="sched-card-top">
@@ -1477,13 +1601,41 @@
               <span>Next: <strong>${esc(t.next_run || '—')}</strong></span>
               <span>Last: ${esc(t.last_run || '—')}</span>
             </div>
-            <div style="display:flex;gap:8px;justify-content:flex-end;">
-              <button class="btn btn-sm ${isOn ? 'btn-danger' : 'btn-green'}" data-toggle-task="${esc(t.name)}" data-enable="${!isOn}">${isOn ? 'Pause Slot' : 'Enable Slot'}</button>
-              <button class="btn btn-sm btn-primary" data-run-slot="${esc(slot)}">⚡ Run Now</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="sched-time-editor">
+                <label>Daily Time</label>
+                <input type="time" class="time-input" value="${esc(t24)}" data-time-input="${esc(t.name)}" />
+                <button class="btn btn-sm" data-save-time="${esc(t.name)}">Save</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm ${isOn ? 'btn-danger' : 'btn-green'}" data-toggle-task="${esc(t.name)}" data-enable="${!isOn}">${isOn ? 'Pause' : 'Enable'}</button>
+                <button class="btn btn-sm btn-primary" data-run-slot="${esc(slot)}">⚡ Run Now</button>
+              </div>
             </div>
           </div>
         `;
       }).join('') || '<div style="grid-column:1/-1;color:var(--muted);padding:18px;">No Windows scheduled tasks found.</div>';
+
+      grid.querySelectorAll('[data-save-time]').forEach((b) => b.addEventListener('click', async () => {
+        const name = b.dataset.saveTime;
+        const inp = grid.querySelector(`[data-time-input="${name}"]`);
+        const newTime = inp ? inp.value : '';
+        if (!newTime) return toast('Pick a valid time first.');
+        b.disabled = true;
+        try {
+          const res = await api('/api/schedule/time', {
+            method: 'POST',
+            body: JSON.stringify({ name, time: newTime }),
+          });
+          toast(`Updated schedule to ${res.time_12 || newTime} daily!`);
+          await loadSchedule();
+          await loadTodaySlots();
+        } catch (err) {
+          toast(`Schedule update failed: ${err.message}`);
+        } finally {
+          b.disabled = false;
+        }
+      }));
 
       grid.querySelectorAll('[data-toggle-task]').forEach((b) => b.addEventListener('click', async () => {
         await api('/api/schedule/toggle', {
