@@ -44,6 +44,12 @@ import pipeline
 from tools.capture_quality import UA, prepare_target
 from tools.editorial_gate import prepare_review, validate_technical
 
+AGY_OAUTH_MODELS = (
+    "gemini-4-neon-medium",
+    "gemini-4-neon-low",
+    "gemini-4-neon-high",
+    "gemini-4-hydrogen-medium",
+)
 TEXT_MODELS = (
     "gemini-4-neon",
     "gemini-3-flash-preview",
@@ -676,16 +682,37 @@ def validate_story_coherence(
     return issues
 
 
+AGY_OAUTH_SENTINEL = "__AGY_OAUTH__"
+
+
+def find_agy_executable() -> Path | None:
+    """Locate Google Antigravity CLI (`agy`) authenticated via unified Google OAuth."""
+    found = shutil.which("agy")
+    if found:
+        return Path(found)
+    candidates = [
+        Path.home() / "AppData" / "Local" / "agy" / "bin" / "agy.exe",
+        Path.home() / ".local" / "bin" / "agy",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
 def load_env_key() -> str:
     env_file = ROOT / ".env"
-    if env_file.is_file() and not os.environ.get("GEMINI_API_KEY"):
+    if env_file.is_file():
         for line in env_file.read_text(encoding="utf-8").splitlines():
             if line.strip() and not line.strip().startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip())
+    auth_mode = os.environ.get("GEMINI_AUTH_MODE", "oauth").strip().lower()
+    if auth_mode != "api" and find_agy_executable() is not None:
+        return AGY_OAUTH_SENTINEL
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
-        raise RuntimeError("GEMINI_API_KEY environment variable is required.")
+        raise RuntimeError("No Google OAuth `agy` CLI found and GEMINI_API_KEY is not set.")
     return key
 
 
@@ -1054,9 +1081,92 @@ _LAST_LOGGED_MODEL = ""
 _QUOTA_BLOCKED_MODELS: set[str] = set()
 
 
-def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
-    """Call Gemini REST API expecting strict JSON output (gemini-4-neon first with instant quota failover)."""
+def _extract_json_object(raw_text: str) -> dict:
+    txt = (raw_text or "").strip()
+    txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I).strip()
+    try:
+        return json.loads(txt)
+    except json.JSONDecodeError:
+        start = txt.find("{")
+        end = txt.rfind("}")
+        if start >= 0 and end > start:
+            return json.loads(txt[start:end + 1])
+        raise
+
+
+def agy_oauth_text_json(prompt: str, models: tuple[str, ...] | None = None) -> dict:
+    """Invoke official Antigravity CLI (`agy`) via unified Google OAuth (zero API keys) for JSON output."""
     global _LAST_LOGGED_MODEL
+    agy_exe = find_agy_executable()
+    if agy_exe is None:
+        raise RuntimeError("Antigravity CLI (agy) not installed.")
+
+    env_override = os.environ.get("AGY_MODEL", "").strip()
+    model_list = (env_override,) + AGY_OAUTH_MODELS if env_override else (models or AGY_OAUTH_MODELS)
+    clean_env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}
+    wrapped_prompt = (
+        "IMPORTANT: Do NOT call any tools, do NOT read or write files, and do NOT run shell commands. "
+        "Respond directly in a single turn with ONLY the requested valid JSON object and zero extra prose.\n\n"
+        + prompt
+    )
+
+    last_err = ""
+    for model in model_list:
+        if not model or model in _QUOTA_BLOCKED_MODELS:
+            continue
+        cmd = [
+            str(agy_exe),
+            "--model", model,
+            "--output-format", "json",
+            "--disable-slash-commands",
+            "--print-timeout", "120s",
+            "--print", wrapped_prompt,
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=str(ROOT),
+                env=clean_env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=135,
+            )
+            out_txt = (proc.stdout or "").strip()
+            if proc.returncode != 0 or not out_txt:
+                err_snip = ((proc.stderr or "") + " " + out_txt).strip()[:240]
+                last_err = f"agy/{model} exit={proc.returncode}: {err_snip}"
+                if "quota" in err_snip.lower() or "limit" in err_snip.lower():
+                    _QUOTA_BLOCKED_MODELS.add(model)
+                continue
+            envelope = _extract_json_object(out_txt)
+            if envelope.get("status") not in (None, "SUCCESS"):
+                last_err = f"agy/{model} status={envelope.get('status')}"
+                continue
+            inner = envelope.get("response")
+            parsed = inner if isinstance(inner, dict) else _extract_json_object(str(inner or ""))
+            tag = f"agy-oauth:{model}"
+            if tag != _LAST_LOGGED_MODEL:
+                _LAST_LOGGED_MODEL = tag
+                print(f"  [AGY OAUTH] Active flagship engine: {model} (Google OAuth — no API key)", flush=True)
+            return parsed
+        except Exception as exc:
+            last_err = f"agy/{model}: {exc}"
+            continue
+    raise RuntimeError(f"All Antigravity OAuth models failed: {last_err}")
+
+
+def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
+    """Run Gemini JSON generation via Google OAuth (`agy` CLI -> gemini-4-neon) first, with REST fallback only if explicitly using API mode."""
+    global _LAST_LOGGED_MODEL
+    auth_mode = os.environ.get("GEMINI_AUTH_MODE", "oauth").strip().lower()
+    if (key == AGY_OAUTH_SENTINEL or auth_mode != "api") and find_agy_executable() is not None:
+        return agy_oauth_text_json(prompt)
+
+    if not key or key == AGY_OAUTH_SENTINEL:
+        raise RuntimeError("No active Google OAuth `agy` CLI and no GEMINI_API_KEY configured.")
+
     last_err = ""
     for model in TEXT_MODELS:
         if model in _QUOTA_BLOCKED_MODELS:
@@ -1079,12 +1189,10 @@ def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
                 with urllib.request.urlopen(req, timeout=35) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                # Strip accidental markdown fences
-                raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.I)
-                parsed = json.loads(raw_text)
+                parsed = _extract_json_object(raw_text)
                 if model != _LAST_LOGGED_MODEL:
                     _LAST_LOGGED_MODEL = model
-                    print(f"  [GEMINI MODEL] Active script/editorial engine: {model}", flush=True)
+                    print(f"  [GEMINI API] Active script/editorial engine: {model}", flush=True)
                 return parsed
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", errors="replace")[:260]
@@ -1104,7 +1212,9 @@ def gemini_text_json(key: str, prompt: str, temperature: float = 0.35) -> dict:
 
 
 def gemini_generate_image(key: str, prompt: str, aspect_ratio: str = "1:1") -> bytes | None:
-    """Try Gemini Image Generation REST API; return PNG/JPEG bytes or None on quota/429."""
+    """Try Gemini Image Generation REST API when an API key is used; skipped in pure OAuth mode."""
+    if not key or key == AGY_OAUTH_SENTINEL:
+        return None
     for model in IMAGE_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
         body = {

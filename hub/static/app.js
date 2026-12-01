@@ -259,7 +259,8 @@
       $('#pill-active-jobs').textContent = `${d.active_jobs} jobs`;
       $('#pill-ready-count').textContent = d.counts.ready_to_publish;
       if (d.channel && $('#hero-channel-badge')) {
-        $('#hero-channel-badge').textContent = `${d.channel} • Live Broadcast Deck`;
+        const eng = d.auth_engine ? ` • ${d.auth_engine}` : '';
+        $('#hero-channel-badge').textContent = `${d.channel}${eng}`;
       }
       if (d.analytics_updated) {
         $('#kpi-analytics-age').textContent = `Analytics: ${d.analytics_updated.slice(0, 10)}`;

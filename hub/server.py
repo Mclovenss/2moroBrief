@@ -1209,6 +1209,8 @@ class HubHandler(BaseHTTPRequestHandler):
             analytics = _read_json(ANALYTICS_PATH, {}) or {}
             jobs = JOBS.list_jobs()
             ch_info = _read_json(Path.home() / ".hermes" / "youtube_channel.json", {}) or {}
+            has_agy_oauth = cloud_autopilot.find_agy_executable() is not None and os.environ.get("GEMINI_AUTH_MODE", "oauth").lower() != "api"
+            auth_engine = f"Google OAuth • {os.environ.get('AGY_MODEL') or cloud_autopilot.AGY_OAUTH_MODELS[0]}" if has_agy_oauth else "Gemini API Key"
             self._send_json({
                 "counts": {
                     "total": len(videos),
@@ -1220,6 +1222,7 @@ class HubHandler(BaseHTTPRequestHandler):
                 "active_jobs": sum(1 for j in jobs if j["status"] == "running"),
                 "queued_jobs": len(QUEUE.list_items()),
                 "channel": ch_info.get("title") or "@The2moroBrief",
+                "auth_engine": auth_engine,
                 "analytics_updated": analytics.get("updated_at"),
                 "top_winners": (analytics.get("top_winners") or [])[:5],
                 "lane_summary": analytics.get("lane_summary") or {},

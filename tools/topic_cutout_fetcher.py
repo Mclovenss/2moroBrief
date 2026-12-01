@@ -71,8 +71,8 @@ def _score_candidate_title(cand_title: str, subject: str, topic_hint: str) -> fl
 
 
 def verify_cutout_with_vision(gemini_key: str, png_path: Path, subject: str) -> bool:
-    """Use free-tier Gemini Flash Vision to verify the isolated cutout cleanly depicts `subject`."""
-    if not gemini_key:
+    """Verify isolated cutout cleanly depicts `subject` (skips REST API in pure OAuth mode)."""
+    if not gemini_key or gemini_key == "__AGY_OAUTH__":
         return True
     try:
         with Image.open(png_path) as im:
