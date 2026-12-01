@@ -151,6 +151,49 @@
     });
   }
 
+  // Discovery Tabs (Breaking Radar | AI Idea Pitcher)
+  if ($('#discovery-tabs')) {
+    $('#discovery-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-dtab]');
+      if (!btn) return;
+      const tab = btn.dataset.dtab;
+      $('#discovery-tabs').querySelectorAll('[data-dtab]').forEach((b) => b.classList.toggle('active', b.dataset.dtab === tab));
+      $('#dtab-radar').classList.toggle('hidden', tab !== 'radar');
+      $('#dtab-pitcher').classList.toggle('hidden', tab !== 'pitcher');
+      $('#btn-scan-radar').classList.toggle('hidden', tab !== 'radar');
+      $('#btn-pitch-ideas').classList.toggle('hidden', tab !== 'pitcher');
+    });
+  }
+
+  // Lower Shelf Tabs (Recent Creations | Today's 4 Auto Slots)
+  if ($('#shelf-tabs')) {
+    $('#shelf-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-stab]');
+      if (!btn) return;
+      const tab = btn.dataset.stab;
+      $('#shelf-tabs').querySelectorAll('[data-stab]').forEach((b) => b.classList.toggle('active', b.dataset.stab === tab));
+      $('#stab-recent').classList.toggle('hidden', tab !== 'recent');
+      $('#stab-slots').classList.toggle('hidden', tab !== 'slots');
+    });
+  }
+
+  // Collapsible Broadcast Pipeline Console
+  let pipelineManuallyToggled = false;
+  function setPipelineExpanded(expanded) {
+    const body = $('#pipeline-body');
+    const btn = $('#btn-toggle-pipeline');
+    if (!body || !btn) return;
+    body.classList.toggle('hidden', !expanded);
+    btn.textContent = expanded ? 'Hide Console' : 'Show Console';
+  }
+  if ($('#btn-toggle-pipeline')) {
+    $('#btn-toggle-pipeline').addEventListener('click', () => {
+      pipelineManuallyToggled = true;
+      const isHidden = $('#pipeline-body').classList.contains('hidden');
+      setPipelineExpanded(isHidden);
+    });
+  }
+
   $('#btn-clear-url').addEventListener('click', () => {
     $('#inp-source-url').value = '';
     $('#wrap-source-url').classList.add('hidden');
@@ -191,7 +234,11 @@
     if (!strip) return;
     try {
       const data = await api('/api/today-slots');
-      strip.innerHTML = (data.slots || []).map((s) => {
+      const slots = data.slots || [];
+      const pubCount = slots.filter((s) => s.status === 'published').length;
+      const pill = $('#slots-summary-pill');
+      if (pill) pill.textContent = `${pubCount}/${slots.length || 4}`;
+      strip.innerHTML = slots.map((s) => {
         const pill = s.status === 'published'
           ? '<span class="badge badge-public">✓ Published</span>'
           : s.status === 'running'
@@ -262,9 +309,6 @@
         const eng = d.auth_engine ? ` • ${d.auth_engine}` : '';
         $('#hero-channel-badge').textContent = `${d.channel}${eng}`;
       }
-      if (d.analytics_updated) {
-        $('#kpi-analytics-age').textContent = `Analytics: ${d.analytics_updated.slice(0, 10)}`;
-      }
     } catch (err) {
       console.error(err);
     }
@@ -293,6 +337,7 @@
         state.selectedJobId = res.job.id;
         toast(`Started: ${res.job.label}`);
       }
+      setPipelineExpanded(true);
       switchTab('studio');
       await pollJobs();
     } catch (err) {
@@ -311,6 +356,7 @@
       }
       state.queue = res.queue || [];
       renderQueue();
+      setPipelineExpanded(true);
       await pollJobs();
     } catch (err) {
       toast(`Queue error: ${err.message}`);
@@ -375,7 +421,7 @@
         box.innerHTML = `<div style="grid-column:1/-1;color:var(--red);padding:16px;">Pitch error: ${esc(err.message)}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = '✨ Pitch 4 Viral Ideas';
+        btn.textContent = '✨ Pitch 4 Ideas';
       }
     });
   }
@@ -399,32 +445,27 @@
         <div class="radar-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></div>
         ${it.summary ? `<div class="radar-summary">${esc(it.summary)}</div>` : ''}
         <div class="radar-actions">
-          <button class="btn btn-sm btn-primary" data-radar-short="${idx}">⚡ Short (Draft)</button>
+          <button class="btn btn-sm btn-primary" data-radar-short="${idx}">⚡ Produce</button>
           <button class="btn btn-sm" data-radar-q="${idx}">+ Queue</button>
-          <button class="btn btn-sm" data-radar-long="${idx}">Long-Form</button>
-          <button class="btn btn-sm" data-radar-load="${idx}">Load</button>
+          <button class="btn btn-sm" data-radar-load="${idx}">Load into Form</button>
         </div>
       </div>
     `).join('');
 
     list.querySelectorAll('[data-radar-short]').forEach((b) => b.addEventListener('click', () => {
       const it = shown[Number(b.dataset.radarShort)];
-      launchProduce({ format: 'short', lane, freshness: 'breaking_48h', mode: 'draft', topic: it.title, source_url: it.url });
+      launchProduce({ format: state.form.format, lane, freshness: 'breaking_48h', mode: state.form.mode, topic: it.title, source_url: it.url });
     }));
     list.querySelectorAll('[data-radar-q]').forEach((b) => b.addEventListener('click', () => {
       const it = shown[Number(b.dataset.radarQ)];
-      addToQueue({ format: 'short', lane, freshness: 'breaking_48h', mode: 'draft', topic: it.title, source_url: it.url });
-    }));
-    list.querySelectorAll('[data-radar-long]').forEach((b) => b.addEventListener('click', () => {
-      const it = shown[Number(b.dataset.radarLong)];
-      launchProduce({ format: 'longform', lane, freshness: 'breaking_7d', mode: 'draft', topic: it.title, source_url: it.url });
+      addToQueue({ format: state.form.format, lane, freshness: 'breaking_48h', mode: state.form.mode, topic: it.title, source_url: it.url });
     }));
     list.querySelectorAll('[data-radar-load]').forEach((b) => b.addEventListener('click', () => {
       const it = shown[Number(b.dataset.radarLoad)];
       $('#inp-topic').value = it.title;
       $('#inp-source-url').value = it.url;
       $('#wrap-source-url').classList.remove('hidden');
-      toast('Loaded breaking story into Creator form');
+      toast('Loaded breaking story into Creator');
     }));
   }
 
@@ -482,6 +523,16 @@
       const prevRunning = state.jobs.some((j) => j.status === 'running');
       state.jobs = data.jobs || [];
       const runningJob = state.jobs.find((j) => j.status === 'running');
+      const dot = $('#pipe-status-dot');
+      if (dot) {
+        dot.classList.remove('running', 'ok', 'err');
+        if (runningJob) dot.classList.add('running');
+        else if (state.jobs[0] && state.jobs[0].status === 'succeeded') dot.classList.add('ok');
+        else if (state.jobs[0] && state.jobs[0].status === 'failed') dot.classList.add('err');
+      }
+      if ((runningJob || state.queue.length > 0) && !pipelineManuallyToggled) {
+        setPipelineExpanded(true);
+      }
       document.title = runningJob
         ? `● [${runningJob.progress}%] 2moroBrief Command Hub`
         : '2moroBrief Command Hub — YouTube Automation & Review Studio';

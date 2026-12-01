@@ -43,89 +43,95 @@
     </aside>
 
     <main class="main">
-      <!-- KPI Strip -->
-      <section class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-label">Live Public Videos</div>
-          <div class="kpi-val" id="kpi-public">—</div>
-          <div class="kpi-sub">Published on YouTube</div>
+      <!-- Compact Global Telemetry Ribbon -->
+      <section class="kpi-ribbon">
+        <div class="kpi-item">
+          <span class="kpi-val" id="kpi-public">—</span>
+          <span class="kpi-label">Live Public</span>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Ready for Review</div>
-          <div class="kpi-val" style="color:var(--amber);" id="kpi-ready">—</div>
-          <div class="kpi-sub">Rendered &amp; awaiting publish</div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-item">
+          <span class="kpi-val" style="color:var(--amber);" id="kpi-ready">—</span>
+          <span class="kpi-label">Ready for Review</span>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Total Local Packages</div>
-          <div class="kpi-val" id="kpi-total">—</div>
-          <div class="kpi-sub">Final &amp; Draft dossiers</div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-item">
+          <span class="kpi-val" id="kpi-total">—</span>
+          <span class="kpi-label">Total Packages</span>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Active Jobs</div>
-          <div class="kpi-val" style="color:var(--accent);" id="kpi-jobs">0</div>
-          <div class="kpi-sub" id="kpi-analytics-age">Analytics synced</div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-item">
+          <span class="kpi-val" style="color:var(--accent);" id="kpi-jobs">0</span>
+          <span class="kpi-label" id="kpi-analytics-age">Active Jobs</span>
         </div>
       </section>
 
       <!-- TAB 1: STUDIO & BREAKING RADAR -->
       <section id="tab-studio" class="tab-panel">
-        <!-- Broadcast Hero Telemetry Header -->
-        <div class="studio-hero">
+        <!-- Clean Compact Studio Header -->
+        <div class="studio-header">
           <div>
             <div class="hero-kicker">
               <span class="status-dot"></span>
               <span id="hero-channel-badge">@The2moroBrief Broadcast Deck</span>
             </div>
-            <h1 class="hero-title">One-Click Studio &amp; Live Breaking Radar</h1>
-            <p class="hero-sub">Generate verified breaking Shorts &amp; Long-Form documentaries with fresh per-beat cutouts, queue batch runs, and pitch viral topics.</p>
+            <h1 class="hero-title">One-Click Studio</h1>
           </div>
           <div class="hero-telemetry">
-            <div class="telemetry-chip">
-              <span class="t-lbl">Next Auto Slot</span>
+            <div class="telemetry-pill">
+              <span class="t-lbl">Next Slot</span>
               <span class="t-val" id="hero-countdown">—</span>
             </div>
-            <div class="telemetry-chip">
-              <span class="t-lbl">Studio Time (MT)</span>
+            <div class="telemetry-pill">
+              <span class="t-lbl">MT</span>
               <span class="t-val" id="hero-clock">--:--:--</span>
             </div>
-            <button class="btn" id="btn-refresh-all">Refresh Hub</button>
+            <button class="btn btn-sm" id="btn-refresh-all">Refresh</button>
           </div>
         </div>
 
-        <!-- Today's 4-Slot Broadcast Strip -->
-        <div class="slot-strip" id="today-slot-strip"></div>
-
+        <!-- Primary 2-Column Workspace: Creator + Tabbed Discovery -->
         <div class="studio-grid">
-          <!-- Creator Card -->
-          <div class="card">
+          <!-- Left: Streamlined Video Creator -->
+          <div class="card card-spacious">
             <div class="card-head">
               <div>
-                <h2 class="card-title">One-Click Video Creator</h2>
-                <div class="card-sub">Fresh topic cutouts + Story Editor polish + <strong>Draft for Review</strong> default.</div>
+                <h2 class="card-title">Create Video</h2>
+                <div class="card-sub">Fresh topic cutouts + Story Editor polish</div>
               </div>
               <span class="badge badge-lane" id="badge-est-runtime">~26s Short</span>
             </div>
 
-            <!-- 1-Click Viral Recipe Presets -->
-            <div class="field">
-              <label>Quick-Start Viral Presets</label>
-              <div class="preset-bar" id="preset-bar">
-                <button class="preset-chip" data-preset="tech_short">⚡ Breaking Tech <span class="p-tag">48h Short</span></button>
-                <button class="preset-chip" data-preset="scifi_short">🚀 Space / Sci-Fi <span class="p-tag">48h Short</span></button>
-                <button class="preset-chip" data-preset="uap_dossier">🛸 UAP Files <span class="p-tag">Archival</span></button>
-                <button class="preset-chip" data-preset="mystery_short">👁 Unexplained <span class="p-tag">7d Short</span></button>
-                <button class="preset-chip" data-preset="deep_dive">🎬 16:9 Deep Dive <span class="p-tag">3m Doc</span></button>
+            <!-- Subtle 1-Line Quick Presets -->
+            <div class="preset-strip" id="preset-bar">
+              <span class="preset-lbl">Presets:</span>
+              <button class="preset-link" data-preset="tech_short">⚡ Tech 48h</button>
+              <button class="preset-link" data-preset="scifi_short">🚀 Space 48h</button>
+              <button class="preset-link" data-preset="uap_dossier">🛸 UAP Archive</button>
+              <button class="preset-link" data-preset="mystery_short">👁 Mystery 7d</button>
+              <button class="preset-link" data-preset="deep_dive">🎬 16:9 Deep Dive</button>
+            </div>
+
+            <!-- Format + Publish Mode side-by-side -->
+            <div class="form-row-2">
+              <div class="field">
+                <label>Format</label>
+                <div class="seg-group" id="grp-format">
+                  <button class="choice-pill seg-btn active" data-val="short">Short 9:16</button>
+                  <button class="choice-pill seg-btn" data-val="longform">Long 16:9</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Publish Mode</label>
+                <div class="seg-group" id="grp-mode">
+                  <button class="choice-pill seg-btn active" data-val="draft">Draft</button>
+                  <button class="choice-pill seg-btn" data-val="private">Private</button>
+                  <button class="choice-pill seg-btn" data-val="public">Public</button>
+                </div>
               </div>
             </div>
 
-            <div class="field">
-              <label>Format</label>
-              <div class="pill-row" id="grp-format">
-                <button class="choice-pill active" data-val="short">Short (9:16 &bull; ~26s)</button>
-                <button class="choice-pill" data-val="longform">Long-Form (16:9 &bull; ~3m)</button>
-              </div>
-            </div>
-
+            <!-- Lane -->
             <div class="field">
               <label>Content Lane</label>
               <div class="pill-row" id="grp-lane">
@@ -137,145 +143,148 @@
               </div>
             </div>
 
+            <!-- Freshness -->
             <div class="field">
-              <label>Source Freshness (Up-To-Date Control)</label>
-              <div class="pill-row" id="grp-freshness">
-                <button class="choice-pill active" data-val="breaking_48h">Breaking (Last 48h)</button>
-                <button class="choice-pill" data-val="breaking_7d">This Week (7 Days)</button>
-                <button class="choice-pill" data-val="auto">Auto Mix</button>
-                <button class="choice-pill" data-val="archival">Archival Dossier</button>
+              <label>Source Freshness</label>
+              <div class="seg-group" id="grp-freshness">
+                <button class="choice-pill seg-btn active" data-val="breaking_48h">48h Breaking</button>
+                <button class="choice-pill seg-btn" data-val="breaking_7d">7 Days</button>
+                <button class="choice-pill seg-btn" data-val="auto">Auto Mix</button>
+                <button class="choice-pill seg-btn" data-val="archival">Archival</button>
               </div>
             </div>
 
+            <!-- Optional Custom Topic -->
             <div class="field">
-              <label>Publish Mode</label>
-              <div class="pill-row" id="grp-mode">
-                <button class="choice-pill active" data-val="draft">Draft for Review (No Upload)</button>
-                <button class="choice-pill" data-val="private">Upload Private</button>
-                <button class="choice-pill" data-val="public">Publish Public Immediately</button>
-              </div>
-            </div>
-
-            <div class="field">
-              <label>Custom Breaking Topic or Headline (Optional)</label>
-              <input class="input" id="inp-topic" placeholder="Leave blank for AI auto-pick, or type e.g. 'NASA Artemis Moon Update'..." />
+              <label>Topic or Headline <span style="font-weight:500;text-transform:none;opacity:0.7;">(optional — leave blank for AI auto-pick)</span></label>
+              <input class="input" id="inp-topic" placeholder="e.g. NASA Artemis Moon Update..." />
             </div>
 
             <div class="field hidden" id="wrap-source-url">
-              <label>Anchored Breaking Article URL</label>
+              <label>Anchored Article URL</label>
               <div style="display:flex;gap:8px;">
                 <input class="input" id="inp-source-url" readonly />
                 <button class="btn btn-sm" id="btn-clear-url">Clear</button>
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;">
-              <button class="btn btn-primary btn-lg" id="btn-launch-produce">⚡ Launch Production Now</button>
-              <button class="btn btn-lg" id="btn-add-queue">+ Add to Queue</button>
+            <div class="creator-cta-row">
+              <button class="btn btn-primary btn-lg" id="btn-launch-produce">⚡ Launch Production</button>
+              <button class="btn btn-lg" id="btn-add-queue">+ Queue</button>
             </div>
           </div>
 
-          <!-- Breaking News Radar -->
-          <div class="card">
-            <div class="card-head">
+          <!-- Right: Unified Discovery Card (Breaking Radar | AI Idea Pitcher) -->
+          <div class="card card-spacious">
+            <div class="card-head" style="margin-bottom:14px;">
+              <div class="seg-tabs" id="discovery-tabs">
+                <button class="seg-tab active" data-dtab="radar">Breaking Radar</button>
+                <button class="seg-tab" data-dtab="pitcher">✨ AI Idea Pitcher</button>
+              </div>
+              <button class="btn btn-sm" id="btn-scan-radar">Refresh</button>
+              <button class="btn btn-sm btn-primary hidden" id="btn-pitch-ideas">✨ Pitch 4 Ideas</button>
+            </div>
+
+            <!-- Discovery Tab 1: Breaking Radar -->
+            <div id="dtab-radar">
+              <div class="radar-tabs" id="radar-lane-tabs">
+                <button class="choice-pill pill-compact active" data-rlane="tech">Tech</button>
+                <button class="choice-pill pill-compact" data-rlane="scifi">Sci-Fi</button>
+                <button class="choice-pill pill-compact" data-rlane="uap">UAP</button>
+                <button class="choice-pill pill-compact" data-rlane="supernatural">Unexplained</button>
+                <button class="choice-pill pill-compact" data-rlane="conspiracy">FOIA</button>
+              </div>
+
+              <div class="radar-toolbar">
+                <input class="input input-sm" id="inp-radar-query" placeholder="Search topic (Enter)..." />
+                <select class="select input-sm" id="sel-radar-days">
+                  <option value="2">48h</option>
+                  <option value="7">7d</option>
+                </select>
+                <label class="fresh-toggle">
+                  <input type="checkbox" id="chk-hide-covered" checked />
+                  Fresh
+                </label>
+              </div>
+
+              <div class="radar-list" id="radar-list">
+                <div style="color:var(--muted);font-size:13px;padding:24px;text-align:center;">
+                  Loading live breaking stories...
+                </div>
+              </div>
+            </div>
+
+            <!-- Discovery Tab 2: AI Viral Idea Pitcher -->
+            <div id="dtab-pitcher" class="hidden">
+              <div id="pitch-container" class="pitch-stack">
+                <div class="empty-dashed">
+                  Click <strong>✨ Pitch 4 Ideas</strong> above to generate high-CTR angles from live stories for your selected lane &amp; freshness.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Smart Collapsible Pipeline & Queue Dock (compact 1-line bar when idle; auto-expands on active job) -->
+        <div class="card pipeline-dock" id="pipeline-dock">
+          <div class="pipeline-bar">
+            <div class="pipeline-summary">
+              <span class="pipe-dot" id="pipe-status-dot"></span>
               <div>
-                <h2 class="card-title">Live Breaking News Radar</h2>
-                <div class="card-sub">Direct publisher RSS + live Bing News clustering. Click any headline to produce or queue.</div>
+                <div class="pipeline-title">Broadcast Pipeline &amp; Queue</div>
+                <div class="card-sub" id="active-job-stage">Idle &mdash; ready for production.</div>
               </div>
-              <button class="btn btn-sm btn-primary" id="btn-scan-radar">Force Refresh</button>
-            </div>
-
-            <div class="radar-tabs" id="radar-lane-tabs">
-              <button class="choice-pill active" data-rlane="tech">Tech</button>
-              <button class="choice-pill" data-rlane="scifi">Sci-Fi</button>
-              <button class="choice-pill" data-rlane="uap">UAP</button>
-              <button class="choice-pill" data-rlane="supernatural">Unexplained</button>
-              <button class="choice-pill" data-rlane="conspiracy">Conspiracy</button>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 105px auto;gap:8px;margin-bottom:12px;align-items:center;">
-              <input class="input" id="inp-radar-query" placeholder="Search breaking topic live (Enter)..." />
-              <select class="select" id="sel-radar-days">
-                <option value="2">Last 48h</option>
-                <option value="7">Last 7d</option>
-              </select>
-              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
-                <input type="checkbox" id="chk-hide-covered" checked />
-                Fresh only
-              </label>
-            </div>
-
-            <div class="radar-list" id="radar-list">
-              <div style="color:var(--muted);font-size:13px;padding:18px;text-align:center;">
-                Loading live breaking stories...
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- AI Executive Producer Viral Idea Pitcher -->
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">AI Executive Producer &mdash; Viral Topic Pitcher</h2>
-              <div class="card-sub">Uses live breaking headlines + Gemini Flash to pitch 4 high-CTR curiosity angles ready for 1-click production.</div>
-            </div>
-            <button class="btn btn-primary" id="btn-pitch-ideas">✨ Pitch 4 Viral Ideas</button>
-          </div>
-          <div id="pitch-container" class="pitch-grid">
-            <div style="grid-column:1/-1;color:var(--muted);font-size:13px;padding:14px;text-align:center;background:#080d1a;border-radius:10px;border:1px dashed var(--border);">
-              Click <strong>✨ Pitch 4 Viral Ideas</strong> to brainstorm high-retention angles for the currently selected Lane &amp; Freshness.
-            </div>
-          </div>
-        </div>
-
-        <!-- Live Production Pipeline Console & Batch Queue -->
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Live Broadcast Pipeline &amp; Production Queue</h2>
-              <div class="card-sub" id="active-job-stage">No job running &mdash; launch or queue a video above.</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <span class="badge badge-draft hidden" id="job-elapsed-badge" style="font-family:var(--mono);">00:00</span>
-              <button class="btn btn-sm" id="btn-copy-logs">Copy Logs</button>
-              <button class="btn btn-sm btn-primary hidden" id="btn-open-job-result">Watch Finished Video in Review Deck</button>
-              <button class="btn btn-sm btn-danger hidden" id="btn-cancel-job">Cancel Job</button>
+              <button class="btn btn-sm btn-primary hidden" id="btn-open-job-result">Watch in Review Deck</button>
+              <button class="btn btn-sm btn-danger hidden" id="btn-cancel-job">Cancel</button>
+              <button class="btn btn-sm" id="btn-toggle-pipeline">Show Console</button>
             </div>
           </div>
 
-          <!-- 6-Stage Broadcast Stepper -->
-          <div class="pipeline-stepper" id="pipeline-stepper">
-            <div class="step-node" data-step="1"><span class="step-dot"></span>1. Probe News</div>
-            <div class="step-node" data-step="2"><span class="step-dot"></span>2. Story Editor</div>
-            <div class="step-node" data-step="3"><span class="step-dot"></span>3. Fresh Cutouts</div>
-            <div class="step-node" data-step="4"><span class="step-dot"></span>4. 3&times; Captures</div>
-            <div class="step-node" data-step="5"><span class="step-dot"></span>5. Voice Sync</div>
-            <div class="step-node" data-step="6"><span class="step-dot"></span>6. HD Render</div>
+          <div class="pipeline-body hidden" id="pipeline-body">
+            <div class="pipeline-stepper" id="pipeline-stepper">
+              <div class="step-node" data-step="1"><span class="step-dot"></span>1. Probe</div>
+              <div class="step-node" data-step="2"><span class="step-dot"></span>2. Story</div>
+              <div class="step-node" data-step="3"><span class="step-dot"></span>3. Cutouts</div>
+              <div class="step-node" data-step="4"><span class="step-dot"></span>4. Captures</div>
+              <div class="step-node" data-step="5"><span class="step-dot"></span>5. Voice</div>
+              <div class="step-node" data-step="6"><span class="step-dot"></span>6. Render</div>
+            </div>
+
+            <div class="progress-track"><div class="progress-fill" id="job-progress-bar" style="width:0%;"></div></div>
+
+            <div id="queue-wrap" class="hidden">
+              <div class="kpi-label" style="margin-bottom:6px;">Sequential Queue (<span id="queue-count">0</span>)</div>
+              <div class="queue-list" id="queue-list"></div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;" id="job-chips"></div>
+              <button class="btn btn-sm" id="btn-copy-logs">Copy Logs</button>
+            </div>
+            <div class="console-box" id="job-console">Ready for production.</div>
           </div>
-
-          <div class="progress-track"><div class="progress-fill" id="job-progress-bar" style="width:0%;"></div></div>
-
-          <!-- Queued Batch Videos -->
-          <div id="queue-wrap" class="hidden">
-            <div class="kpi-label" style="margin-bottom:6px;">Up Next in Sequential Queue (<span id="queue-count">0</span>)</div>
-            <div class="queue-list" id="queue-list"></div>
-          </div>
-
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="job-chips"></div>
-          <div class="console-box" id="job-console">Ready for production.</div>
         </div>
 
-        <!-- Recent Creations Quick Shelf -->
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Recent Creations &amp; Drafts</h2>
-              <div class="card-sub">Jump directly into watching, editing, or publishing your latest rendered videos.</div>
+        <!-- Unified Lower Shelf: Recent Creations | Today's 4 Auto Slots -->
+        <div class="card card-spacious">
+          <div class="card-head" style="margin-bottom:14px;">
+            <div class="seg-tabs" id="shelf-tabs">
+              <button class="seg-tab active" data-stab="recent">Recent Creations</button>
+              <button class="seg-tab" data-stab="slots">Today's 4 Auto Slots <span class="tab-count" id="slots-summary-pill">0/4</span></button>
             </div>
-            <button class="btn btn-sm" id="btn-view-all-review">Open Full Review Deck &rarr;</button>
+            <button class="btn btn-sm" id="btn-view-all-review">Open Review Deck &rarr;</button>
           </div>
-          <div class="recent-shelf" id="recent-shelf"></div>
+
+          <div id="stab-recent">
+            <div class="recent-shelf" id="recent-shelf"></div>
+          </div>
+
+          <div id="stab-slots" class="hidden">
+            <div class="slot-strip" id="today-slot-strip" style="margin-bottom:0;"></div>
+          </div>
         </div>
       </section>
 
