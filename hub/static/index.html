@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2moroBrief Command Hub — YouTube Automation &amp; Review Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">2B</div>
+        <div>
+          <div class="brand-title">2moroBrief Hub</div>
+          <div class="brand-sub">Command &amp; Review</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="studio">
+          <span>One-Click Studio</span>
+          <span class="nav-pill live" id="pill-active-jobs">0 jobs</span>
+        </button>
+        <button class="nav-btn" data-tab="review">
+          <span>Video Review Deck</span>
+          <span class="nav-pill amber" id="pill-ready-count">0</span>
+        </button>
+        <button class="nav-btn" data-tab="autopilot">
+          <span>Autopilot &amp; Analytics</span>
+          <span class="nav-pill" id="pill-sched-count">4 slots</span>
+        </button>
+        <button class="nav-btn" data-tab="cutouts">
+          <span>Cutout Vault</span>
+          <span class="nav-pill" id="pill-cutout-count">39</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div><span class="status-dot"></span><strong>Local Studio Online</strong></div>
+        <div style="margin-top:4px;">Zero-cost local broadcast engine connected to <code>@The2moroBrief</code>.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Live Public Videos</div>
+          <div class="kpi-val" id="kpi-public">—</div>
+          <div class="kpi-sub">Published on YouTube</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ready for Review</div>
+          <div class="kpi-val" style="color:var(--amber);" id="kpi-ready">—</div>
+          <div class="kpi-sub">Rendered &amp; awaiting publish</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Total Local Packages</div>
+          <div class="kpi-val" id="kpi-total">—</div>
+          <div class="kpi-sub">Final &amp; Draft dossiers</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Active Jobs</div>
+          <div class="kpi-val" style="color:var(--accent);" id="kpi-jobs">0</div>
+          <div class="kpi-sub" id="kpi-analytics-age">Analytics synced</div>
+        </div>
+      </section>
+
+      <!-- TAB 1: STUDIO & BREAKING RADAR -->
+      <section id="tab-studio" class="tab-panel">
+        <div class="topbar">
+          <div>
+            <h1>One-Click Studio &amp; Live Breaking Radar</h1>
+            <p>Create verified, up-to-the-hour Shorts or Long-Form documentaries from live breaking news or curated mystery files.</p>
+          </div>
+          <button class="btn" id="btn-refresh-all">Refresh Hub</button>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Creator Card -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">One-Click Video Creator</h2>
+                <div class="card-sub">Defaults to <strong>Breaking 48h</strong> + <strong>Draft for Review</strong> so you watch before publishing.</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Format</label>
+              <div class="pill-row" id="grp-format">
+                <button class="choice-pill active" data-val="short">Short (9:16 • ~26s)</button>
+                <button class="choice-pill" data-val="longform">Long-Form (16:9 • ~3m)</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Content Lane</label>
+              <div class="pill-row" id="grp-lane">
+                <button class="choice-pill active" data-val="tech">Frontier Tech</button>
+                <button class="choice-pill" data-val="scifi">Space &amp; Sci-Fi</button>
+                <button class="choice-pill" data-val="uap">UAP / UFO</button>
+                <button class="choice-pill" data-val="supernatural">Unexplained</button>
+                <button class="choice-pill" data-val="conspiracy">FOIA / Archives</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Source Freshness (Up-To-Date Control)</label>
+              <div class="pill-row" id="grp-freshness">
+                <button class="choice-pill active" data-val="breaking_48h">Breaking (Last 48h)</button>
+                <button class="choice-pill" data-val="breaking_7d">This Week (7 Days)</button>
+                <button class="choice-pill" data-val="auto">Auto Mix</button>
+                <button class="choice-pill" data-val="archival">Archival Dossier</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Publish Mode</label>
+              <div class="pill-row" id="grp-mode">
+                <button class="choice-pill active" data-val="draft">Draft for Review (No Upload)</button>
+                <button class="choice-pill" data-val="private">Upload Private</button>
+                <button class="choice-pill" data-val="public">Publish Public Immediately</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Custom Breaking Topic or Headline (Optional)</label>
+              <input class="input" id="inp-topic" placeholder="Leave blank for AI auto-pick, or type e.g. 'NASA Artemis Moon Update'..." />
+            </div>
+
+            <div class="field hidden" id="wrap-source-url">
+              <label>Anchored Breaking Article URL</label>
+              <div style="display:flex;gap:8px;">
+                <input class="input" id="inp-source-url" readonly />
+                <button class="btn btn-sm" id="btn-clear-url">Clear</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-lg" id="btn-launch-produce">Launch One-Click Production</button>
+          </div>
+
+          <!-- Breaking News Radar -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Live Breaking News Radar</h2>
+                <div class="card-sub">Live direct RSS + Bing News headlines verified right now. Click any story to produce.</div>
+              </div>
+              <button class="btn btn-sm" id="btn-scan-radar">Scan Live News</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 120px 110px;gap:8px;margin-bottom:12px;">
+              <input class="input" id="inp-radar-query" placeholder="Search breaking topic (or leave blank for lane RSS)..." />
+              <select class="select" id="sel-radar-lane">
+                <option value="tech">Tech</option>
+                <option value="scifi">Sci-Fi</option>
+                <option value="uap">UAP</option>
+                <option value="supernatural">Unexplained</option>
+                <option value="conspiracy">Conspiracy</option>
+              </select>
+              <select class="select" id="sel-radar-days">
+                <option value="2">Last 48h</option>
+                <option value="7">Last 7d</option>
+              </select>
+            </div>
+
+            <div class="radar-list" id="radar-list">
+              <div style="color:var(--muted);font-size:13px;padding:18px;text-align:center;">
+                Click <strong>Scan Live News</strong> to fetch today's breaking stories.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Jobs Console -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Live Production &amp; Task Console</h2>
+              <div class="card-sub" id="active-job-stage">No job running — launch a video above or inspect recent runs below.</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm btn-primary hidden" id="btn-open-job-result">Open Finished Video in Review Deck</button>
+              <button class="btn btn-sm btn-danger hidden" id="btn-cancel-job">Cancel Running Job</button>
+            </div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="job-progress-bar" style="width:0%;"></div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="job-chips"></div>
+          <div class="console-box" id="job-console">Ready for production.</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: VIDEO REVIEW DECK -->
+      <section id="tab-review" class="tab-panel hidden">
+        <div class="topbar">
+          <div>
+            <h1>Video Review &amp; Publishing Deck</h1>
+            <p>Watch rendered HD videos, audit every grounded script beat &amp; source, edit SEO metadata, and publish or change YouTube visibility in 1 click.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="input" id="inp-video-search" placeholder="Search title or slug..." style="width:240px;" />
+            <select class="select" id="sel-video-filter" style="width:170px;">
+              <option value="all">All Videos</option>
+              <option value="ready_to_publish">Ready to Publish</option>
+              <option value="live_public">Live Public</option>
+              <option value="live_private">Private / Unlisted</option>
+              <option value="short">Shorts Only</option>
+              <option value="longform">Long-Form Only</option>
+            </select>
+            <button class="btn" id="btn-reload-videos">Reload</button>
+          </div>
+        </div>
+
+        <div class="review-layout">
+          <div class="video-list" id="video-list"></div>
+
+          <div class="card" id="review-inspector">
+            <div style="color:var(--muted);padding:40px;text-align:center;">
+              Select any video on the left to watch, audit sources, edit metadata, and publish.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AUTOPILOT & ANALYTICS -->
+      <section id="tab-autopilot" class="tab-panel hidden">
+        <div class="topbar">
+          <div>
+            <h1>Autopilot Schedule &amp; Channel Intelligence</h1>
+            <p>Control your 4 daily Windows scheduled slots, refresh live YouTube retention coaching, rescue stalled videos, and run disk hygiene.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="btn-refresh-analytics">Refresh YouTube Analytics</button>
+            <button class="btn btn-amber" id="btn-run-rescue">Run 48h Rescue</button>
+            <button class="btn" id="btn-run-hygiene">Clean Disk (14d)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Daily Local Autopilot Slots (Windows Task Scheduler)</h2>
+              <div class="card-sub">Toggle any daily slot On/Off or run a slot immediately.</div>
+            </div>
+            <button class="btn btn-sm" id="btn-reload-schedule">Refresh Status</button>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Task Slot</th>
+                <th>State</th>
+                <th>Next Run</th>
+                <th>Last Run</th>
+                <th>Controls</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="studio-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Top Performing Videos (Live Analytics)</h2>
+                <div class="card-sub" id="analytics-updated-label">Synced from YouTube Analytics API</div>
+              </div>
+            </div>
+            <table class="table">
+              <thead>
+                <tr><th>Video</th><th>Views</th><th>Retention</th></tr>
+              </thead>
+              <tbody id="winners-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Lane Retention Breakdown &amp; AI Coaching</h2>
+                <div class="card-sub">Automatically injected into every new script prompt</div>
+              </div>
+            </div>
+            <table class="table" style="margin-bottom:16px;">
+              <thead>
+                <tr><th>Lane</th><th>Videos</th><th>Avg Views</th><th>Avg Retention</th></tr>
+              </thead>
+              <tbody id="lanes-tbody"></tbody>
+            </table>
+            <div style="font-size:12px;color:var(--muted);line-height:1.6;" id="prompt-guidance-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CUTOUT VAULT -->
+      <section id="tab-cutouts" class="tab-panel hidden">
+        <div class="topbar">
+          <div>
+            <h1>Cutout Asset Vault</h1>
+            <p>All verified 1024px+ transparent editorial props used across Shorts, Long-Form, and Thumbnails.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input class="input" id="inp-cutout-search" placeholder="Search cutout subject or keyword..." style="width:240px;" />
+            <select class="select" id="sel-cutout-lane" style="width:160px;">
+              <option value="all">All Lanes</option>
+              <option value="uap">UAP</option>
+              <option value="supernatural">Supernatural</option>
+              <option value="conspiracy">Conspiracy</option>
+              <option value="scifi">Sci-Fi</option>
+              <option value="tech">Tech</option>
+            </select>
+          </div>
+        </div>
+        <div class="cutout-grid" id="cutout-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1095,6 +1095,7 @@ def probe_verified_passages(
     max_per_domain: int = 1,
     max_per_url: int = 1,
     topic_hint: str = "",
+    max_age_days: int | None = None,
 ) -> list[dict]:
     """Open candidate URLs at 3x Retina (360x640 @ 3x) and verify live verbatim sentences.
 
@@ -1175,7 +1176,8 @@ def probe_verified_passages(
                     if d_obj > today:
                         iso_date = today.isoformat()
                         d_obj = today
-                    if not evergreen and (today - d_obj).days > 7:
+                    effective_max_age = max_age_days if max_age_days is not None else (None if evergreen else 7)
+                    if effective_max_age is not None and (today - d_obj).days > effective_max_age:
                         continue
                 except ValueError:
                     iso_date = today.isoformat()
@@ -1592,6 +1594,9 @@ def build_production_package(
     slot: str,
     privacy: str,
     thumbnail_override: Path | None = None,
+    freshness: str = "auto",
+    custom_topic: str | None = None,
+    custom_url: str | None = None,
 ) -> dict:
     history = load_history()
     past_titles = {p.get("title", "").lower() for p in history.get("published", [])}
@@ -1608,11 +1613,21 @@ def build_production_package(
 
     needed_captures = 10 if video_format == "longform" else 4
     min_captures = 8 if video_format == "longform" else 4
-    max_age = None if lane in pipeline.EVERGREEN_LANES else 7
+    if freshness == "breaking_48h":
+        max_age: int | None = 3
+    elif freshness == "breaking_7d":
+        max_age = 7
+    elif freshness == "archival":
+        max_age = None
+    else:
+        max_age = None if lane in pipeline.EVERGREEN_LANES else 7
 
-    print(f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} ===", flush=True)
+    print(
+        f"=== 2moroBrief Cloud Autopilot: slot={slot} format={video_format} lane={lane} privacy={privacy} freshness={freshness} ===",
+        flush=True,
+    )
 
-    # 1. Single-Topic Discovery (curated dossier + targeted Bing News RSS cluster — NEVER random RSS mashups)
+    # 1. Single-Topic Discovery (custom breaking topic / breaking RSS / curated dossier — NEVER random mashups)
     candidates: list[dict] = []
     chosen_dossier_topic: str | None = None
     seen_cand_urls: set[str] = set()
@@ -1627,7 +1642,47 @@ def build_production_package(
         seen_cand_urls.add(u)
         candidates.append({**item, "url": u, "domain": dom})
 
-    if lane in ARCHIVAL_DOSSIERS and ARCHIVAL_DOSSIERS[lane]:
+    clean_custom_topic = (custom_topic or "").strip()
+    clean_custom_url = canonicalize_url((custom_url or "").strip()) if custom_url else ""
+
+    if clean_custom_topic or clean_custom_url:
+        chosen_dossier_topic = clean_custom_topic or "Breaking Story"
+        print(f"Selected custom breaking topic: {chosen_dossier_topic}", flush=True)
+        if clean_custom_url:
+            dom = extract_domain(clean_custom_url)
+            if dom and dom not in BLOCKED_DOMAINS:
+                seen_cand_urls.add(clean_custom_url)
+                candidates.append({
+                    "publisher": dom.split(".")[0].upper(),
+                    "title": chosen_dossier_topic,
+                    "url": clean_custom_url,
+                    "domain": dom,
+                    "date": date.today().isoformat(),
+                    "summary": chosen_dossier_topic,
+                })
+        # Generate focused live news queries for the exact custom topic
+        queries = [chosen_dossier_topic]
+        try:
+            q_resp = gemini_text_json(
+                key,
+                f"Generate 2 concise 4-7 word news search queries to find recent primary journalism articles about: {chosen_dossier_topic!r}. Return JSON {{\"queries\": [\"...\", \"...\"]}}.",
+                temperature=0.1,
+            )
+            extra_q = [str(q).strip() for q in (q_resp.get("queries") or []) if str(q).strip()][:2]
+            for eq in extra_q:
+                if eq.lower() not in {q.lower() for q in queries}:
+                    queries.append(eq)
+        except Exception:
+            pass
+        for q in queries:
+            for item in fetch_bing_news_items(q, max_age_days=max_age, limit=18):
+                _add_candidate(item)
+        # If strict 48h/7d window yielded few candidates for a niche topic, widen Bing search automatically
+        if len(candidates) < needed_captures + 2 and max_age is not None:
+            for q in queries[:2]:
+                for item in fetch_bing_news_items(q, max_age_days=30, limit=14):
+                    _add_candidate(item)
+    elif freshness in ("auto", "archival") and lane in ARCHIVAL_DOSSIERS and ARCHIVAL_DOSSIERS[lane]:
         eligible_dossiers = []
         for d in ARCHIVAL_DOSSIERS[lane]:
             if d["topic"].lower() in past_dossiers or d["topic"].lower() in past_titles:
@@ -1655,6 +1710,11 @@ def build_production_package(
         c for c in fetch_rss_items(lane, max_age_days=max_age)
         if c["url"] not in past_urls and not is_offtopic_or_deal(c["url"], c.get("title", ""))
     ]
+    if not rss_items and max_age is not None and max_age < 7:
+        rss_items = [
+            c for c in fetch_rss_items(lane, max_age_days=7)
+            if c["url"] not in past_urls and not is_offtopic_or_deal(c["url"], c.get("title", ""))
+        ]
     if not chosen_dossier_topic and rss_items:
         q_count = 3 if video_format == "longform" else 2
         q_desc = (
@@ -1719,6 +1779,7 @@ def build_production_package(
         max_per_domain=max_per_dom,
         max_per_url=1,
         topic_hint=probe_topic_hint,
+        max_age_days=max_age,
     )
     if len(verified_pool) < min_captures:
         verified_pool = probe_verified_passages(
@@ -1728,6 +1789,7 @@ def build_production_package(
             max_per_domain=4,
             max_per_url=1,
             topic_hint=probe_topic_hint,
+            max_age_days=max(max_age, 14) if max_age is not None else None,
         )
     if len(verified_pool) < min_captures and fallback_candidates:
         verified_pool = probe_verified_passages(
@@ -1737,6 +1799,7 @@ def build_production_package(
             max_per_domain=max(max_per_dom, 3),
             max_per_url=1,
             topic_hint=probe_topic_hint,
+            max_age_days=None,
         )
     if len(verified_pool) < min_captures:
         raise RuntimeError(f"Only verified {len(verified_pool)}/{min_captures} live passages.")
@@ -2281,6 +2344,14 @@ def main() -> None:
     parser.add_argument("--format", choices=["short", "longform"], default=None)
     parser.add_argument("--lane", choices=["uap", "supernatural", "conspiracy", "tech", "scifi"], default=None)
     parser.add_argument("--privacy", choices=["public", "private", "dry_run"], default="public")
+    parser.add_argument(
+        "--freshness",
+        choices=["auto", "breaking_48h", "breaking_7d", "archival"],
+        default="auto",
+        help="Control whether to force breaking news (48h/7d) or allow archival dossiers.",
+    )
+    parser.add_argument("--topic", type=str, default=None, help="Optional custom breaking topic or headline to produce.")
+    parser.add_argument("--source-url", type=str, default=None, help="Optional primary source URL to anchor a custom breaking story.")
     parser.add_argument("--thumbnail", type=Path, default=None)
     parser.add_argument(
         "--skip-if-published",
@@ -2300,7 +2371,17 @@ def main() -> None:
                 flush=True,
             )
             return
-    entry = build_production_package(key, fmt, lane, slot_name, args.privacy, thumbnail_override=args.thumbnail)
+    entry = build_production_package(
+        key,
+        fmt,
+        lane,
+        slot_name,
+        args.privacy,
+        thumbnail_override=args.thumbnail,
+        freshness=args.freshness,
+        custom_topic=args.topic,
+        custom_url=args.source_url,
+    )
     print("=== CLOUD AUTOPILOT COMPLETE ===", flush=True)
     print(json.dumps(entry, indent=2), flush=True)
 
