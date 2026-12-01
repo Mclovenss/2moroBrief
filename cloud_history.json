@@ -560,6 +560,37 @@
         "radio_telescope_dish.png",
         "jwst_hex_mirror.png"
       ]
+    },
+    {
+      "date": "2026-12-01",
+      "slot": "midday_longform",
+      "format": "short",
+      "lane": "scifi",
+      "dossier_topic": "Does dark matter leave 'fingerprints' that could reveal the universe's hidden physics?",
+      "slug": "2026-12-01_dark-matter-spacetime-fingerprints",
+      "title": "Could Spacetime Ripples Reveal Dark Matter's Fingerprint?",
+      "video_id": "AtqSi3aoXJ8",
+      "url": "https://youtube.com/watch?v=AtqSi3aoXJ8",
+      "privacy": "public",
+      "urls": [
+        "https://www.sciencedaily.com/releases/2026/05/260518041429.htm",
+        "https://www.natureworldnews.com/articles/72981/20260521/strange-ripple-spacetime-may-reveal-first-dark-matter-fingerprint.htm",
+        "https://www.sciencedaily.com/releases/2026/08/260801042822.htm",
+        "https://cns.utexas.edu/news/research/did-lux-zeplin-experiment-detect-dark-matter-particle"
+      ],
+      "cutouts": [
+        "beat_02_optical_observatory_telescop.png",
+        "beat_03_supercomputer_server_rack.png",
+        "beat_04_xenon_particle_detector.png"
+      ],
+      "cutout_source_urls": [
+        "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Orgov_Radio-Optical_Telescope_-_1.jpg/1280px-Orgov_Radio-Optical_Telescope_-_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "https://commons.wikimedia.org/wiki/File:Orgov_Radio-Optical_Telescope_-_1.jpg",
+        "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/At_National_Astronomy_Meeting_2025_006.jpg/1280px-At_National_Astronomy_Meeting_2025_006.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "https://commons.wikimedia.org/wiki/File:At_National_Astronomy_Meeting_2025_006.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/e/e3/ZEPLIN-III_CAD_XS_with_particles.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+        "https://commons.wikimedia.org/wiki/File:ZEPLIN-III_CAD_XS_with_particles.png"
+      ]
     }
   ]
 }
