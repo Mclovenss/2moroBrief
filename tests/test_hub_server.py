@@ -4,9 +4,12 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
+import urllib.error
 import urllib.request
 
 from hub import server as hub_server
+from scripts import cloud_autopilot
 
 
 class CommandHubServerTests(unittest.TestCase):
@@ -80,6 +83,47 @@ class CommandHubServerTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             urllib.request.urlopen(self.base + "/cutout-asset/..%2F..%2F.env", timeout=5)
         self.assertIn(ctx.exception.code, (400, 403, 404))
+
+    def test_overview_exposes_auth_engine_and_produce_auto_queues_when_busy(self):
+        st, ov = self._get_json("/api/overview")
+        self.assertEqual(st, 200)
+        self.assertTrue(ov.get("auth_engine"))
+
+        # Simulate an active render job so /api/produce auto-queues instead of colliding on .production.lock
+        with mock.patch.object(hub_server, "_has_active_render_job", return_value=True):
+            req = urllib.request.Request(
+                self.base + "/api/produce",
+                data=json.dumps({"format": "short", "lane": "tech", "freshness": "breaking_48h", "mode": "draft", "topic": "Test Collision Guard"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 202)
+                data = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(data.get("queued"))
+                item_id = data["item"]["id"]
+
+            # Clean up queued test item via DELETE /api/queue/<id>
+            del_req = urllib.request.Request(self.base + f"/api/queue/{item_id}", method="DELETE")
+            with urllib.request.urlopen(del_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+
+    def test_subdomain_blocking_and_clean_archival_dossiers(self):
+        self.assertTrue(cloud_autopilot.is_blocked_domain("yahoo.com"))
+        self.assertTrue(cloud_autopilot.is_blocked_domain("finance.yahoo.com"))
+        self.assertTrue(cloud_autopilot.is_blocked_domain("m.facebook.com"))
+        self.assertFalse(cloud_autopilot.is_blocked_domain("science.nasa.gov"))
+
+        for lane, dossiers in cloud_autopilot.ARCHIVAL_DOSSIERS.items():
+            for d in dossiers:
+                self.assertTrue(d.get("search_query"), f"Missing search_query on {lane}/{d['topic']}")
+                self.assertGreaterEqual(len(d.get("urls") or []), 1, f"Empty urls on {lane}/{d['topic']}")
+                for _pub, url, _dt in d["urls"]:
+                    dom = cloud_autopilot.extract_domain(url)
+                    self.assertFalse(
+                        cloud_autopilot.is_blocked_domain(dom),
+                        f"Blocked domain {dom} in ARCHIVAL_DOSSIERS {lane}/{d['topic']}: {url}",
+                    )
 
 
 if __name__ == "__main__":

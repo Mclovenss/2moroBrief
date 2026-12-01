@@ -285,8 +285,14 @@
   async function launchProduce(override = {}) {
     try {
       const res = await api('/api/produce', { method: 'POST', body: JSON.stringify(buildProducePayload(override)) });
-      state.selectedJobId = res.job.id;
-      toast(`Started: ${res.job.label}`);
+      if (res.queued) {
+        state.queue = res.queue || [];
+        renderQueue();
+        toast(`Another render is active — queued next automatically (${state.queue.length} waiting)`);
+      } else if (res.job) {
+        state.selectedJobId = res.job.id;
+        toast(`Started: ${res.job.label}`);
+      }
       switchTab('studio');
       await pollJobs();
     } catch (err) {

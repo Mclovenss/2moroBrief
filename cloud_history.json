@@ -537,6 +537,29 @@
         "ancient_monolith_stone.png",
         "reel_tape_recorder.png"
       ]
+    },
+    {
+      "date": "2026-12-01",
+      "slot": "hub_short_supernatural",
+      "format": "short",
+      "lane": "supernatural",
+      "dossier_topic": "The Ten Billion Year Signal From Deep Space",
+      "slug": "2026-12-01_deep-space-repeating-signals-r2",
+      "title": "The Ten Billion Year Signal From Deep Space #SUPERNATURAL",
+      "video_id": "qKJPp1kE-AU",
+      "url": "https://youtube.com/watch?v=qKJPp1kE-AU",
+      "privacy": "public",
+      "urls": [
+        "https://www.bbc.com/news/science-environment-46811618",
+        "https://www.eurasiareview.com/17102026-sydney-astronomers-pinpoint-the-most-distant-fast-radio-burst-ever-detected/",
+        "https://news.ucsc.edu/2026/10/jwst-farthest-frb/",
+        "https://lakeconews.com/en/69360-space-news-535-new-fast-radio-bursts-help-answer-deep-questions-about-the-universe-and-shed-light-on-these-mysterious-cosmic-events"
+      ],
+      "cutouts": [
+        "beat_02_glowing_energy_flash.png",
+        "radio_telescope_dish.png",
+        "jwst_hex_mirror.png"
+      ]
     }
   ]
 }

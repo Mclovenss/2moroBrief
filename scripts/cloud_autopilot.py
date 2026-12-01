@@ -138,10 +138,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "Oumuamua interstellar object NASA Harvard alien probe",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/solar-system/comets/oumuamua/", "2023-03-22"),
-                ("BBC News", "https://www.bbc.com/news/science-environment-41757069", "2017-10-27"),
-                ("The Guardian", "https://www.theguardian.com/science/2018/nov/06/harvard-scientists-suggest-interstellar-object-may-be-alien-probe", "2018-11-06"),
-                ("European Space Agency", "https://www.esa.int/Science_Exploration/Space_Science/Oumuamua_what_we_know", "2018-06-27"),
-                ("Space.com", "https://www.space.com/38831-interstellar-visitor-oumuamua-weird-facts.html", "2017-11-20"),
+                ("Scientific American", "https://www.scientificamerican.com/article/dark-comets-sprouting-tails-could-help-solve-interstellar-mysteries/", "2026-07-10"),
             ],
         },
         {
@@ -149,29 +146,24 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "SETI technosignatures alien radio signal NASA breakthrough listen",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/exoplanets/search-for-life/", "2024-01-01"),
-                ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
-                ("The Guardian", "https://www.theguardian.com/science/2017/jun/07/wow-signal-mystery-solved-astronomers-say", "2017-06-07"),
                 ("Space.com", "https://www.space.com/25325-fermi-paradox.html", "2023-01-01"),
+                ("ScienceDaily", "https://www.sciencedaily.com/releases/2026/07/260726015239.htm", "2026-07-29"),
             ],
         },
         {
             "topic": "Roswell 1947 Incident and Project Mogul Declassified Air Force Files",
             "search_query": "Roswell 1947 UFO Project Mogul Air Force declassified",
             "urls": [
-                ("Space.com", "https://www.space.com/roswell-ufo-crash-what-really-happened", "2023-07-08"),
-                ("LiveScience", "https://www.livescience.com/space/extraterrestrial-life/roswell-ufo-crash-what-really-happened", "2024-07-08"),
                 ("Smithsonian", "https://www.smithsonianmag.com/smithsonian-institution/in-1947-high-altitude-balloon-crash-landed-roswell-aliens-never-left-180963917/", "2017-06-30"),
-                ("Britannica", "https://www.britannica.com/event/Roswell-incident", "2024-01-01"),
+                ("U.S. National Archives", "https://www.archives.gov/research/topics/uaps/textual-and-microfilm", "2024-01-01"),
+                ("Space.com", "https://www.space.com/ufo-roswell-75th-anniversary-documentary-tubi", "2022-07-08"),
             ],
         },
         {
             "topic": "Rendlesham Forest 1980 Military Base Lights Encounter",
             "search_query": "Rendlesham Forest UFO 1980 RAF Woodbridge military files",
             "urls": [
-                ("BBC News", "https://www.bbc.com/news/uk-england-suffolk-55365526", "2020-12-26"),
-                ("The Guardian", "https://www.theguardian.com/uk-news/2015/jul/13/rendlesham-forest-ufo-sighting-colonel-charles-halt", "2015-07-13"),
-                ("Space.com", "https://www.space.com/rendlesham-forest-ufo-incident", "2023-12-26"),
-                ("LiveScience", "https://www.livescience.com/rendlesham-forest-ufo-incident.html", "2022-12-26"),
+                ("The Guardian", "https://www.theguardian.com/world/2026/apr/30/the-rendlesham-forest-mystery-its-the-perfect-storm-of-a-ufo-case", "2026-04-30"),
             ],
         },
         {
@@ -179,9 +171,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "Pentagon AARO UAP annual report Congress unresolved sightings",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-66320498", "2023-07-26"),
-                ("The Guardian", "https://www.theguardian.com/us-news/2023/jul/26/ufo-hearing-congress-david-grusch-whistleblower", "2023-07-26"),
-                ("Space.com", "https://www.space.com/pentagon-aaro-uap-report-2024", "2024-11-15"),
-                ("LiveScience", "https://www.livescience.com/space/extraterrestrial-life/pentagon-uap-report-hundreds-of-new-ufo-sightings", "2024-11-15"),
+                ("7News", "https://7news.com.au/news/world/pentagon-received-hundreds-of-new-uap-reports-but-says-no-evidence-of-extraterrestrial-activity-c-16771693", "2024-11-15"),
             ],
         },
     ],
@@ -190,30 +180,27 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "topic": "The 1977 Wow Signal and Unexplained Cosmic Radio Anomalies",
             "search_query": "1977 Wow Signal radio anomaly astronomers SETI",
             "urls": [
-                ("BBC News", "https://www.bbc.com/news/science-environment-40192576", "2017-06-08"),
-                ("The Guardian", "https://www.theguardian.com/science/2017/jun/07/wow-signal-mystery-solved-astronomers-say", "2017-06-07"),
-                ("Space.com", "https://www.space.com/wow-signal-alien-radio-mystery-update", "2024-08-20"),
                 ("NASA Science", "https://science.nasa.gov/exoplanets/search-for-life/", "2024-01-01"),
+                ("National Geographic", "https://www.nationalgeographic.com/science/article/wow-radio-signal-aliens-mystery", "2026-06-30"),
             ],
         },
         {
             "topic": "The 1908 Tunguska Explosion Mystery in Siberia",
             "search_query": "1908 Tunguska explosion Siberia asteroid mystery NASA",
             "urls": [
-                ("NASA Science", "https://science.nasa.gov/solar-system/asteroids/tunguska-the-largest-recent-impact-event/", "2023-06-30"),
-                ("BBC News", "https://www.bbc.com/future/article/20160628-the-mystery-of-the-siberian-explosion", "2016-06-28"),
-                ("The Guardian", "https://www.theguardian.com/science/2008/jun/30/tunguska.siberia", "2008-06-30"),
-                ("Space.com", "https://www.space.com/5573-tunguska-event-100-years-later.html", "2008-06-30"),
+                ("NASA Science", "https://science.nasa.gov/earth/earth-observatory/a-cosmic-explosion-over-siberia-154488/", "2025-06-30"),
+                ("NASA History", "https://www.nasa.gov/history/115-years-ago-the-tunguska-asteroid-impact-event/", "2023-06-30"),
+                ("Smithsonian", "https://www.smithsonianmag.com/smart-news/teeny-tiny-rock-fragments-testify-that-a-meteor-caused-the-biggest-impact-event-in-recorded-history-43267/", "2013-06-12"),
+                ("Space.com", "https://www.space.com/stargazing/meteor-showers/what-caused-a-mysterious-atmospheric-explosion-in-siberia-in-1908", "2025-06-30"),
+                ("Royal Museums Greenwich", "https://www.rmg.co.uk/stories/space-astronomy/tunguska-event", "2024-06-30"),
             ],
         },
         {
             "topic": "Fast Radio Bursts From Deep Space and Repeating Cosmic Signals",
             "search_query": "fast radio bursts FRB repeating cosmic signal astronomers",
             "urls": [
-                ("NASA Science", "https://science.nasa.gov/universe/fast-radio-bursts/", "2024-01-01"),
-                ("Space.com", "https://www.space.com/fast-radio-bursts-explained", "2024-05-01"),
-                ("LiveScience", "https://www.livescience.com/space/astronomy/fast-radio-bursts-explained", "2024-06-01"),
                 ("BBC News", "https://www.bbc.com/news/science-environment-46811618", "2019-01-09"),
+                ("Space.com", "https://www.space.com/astronomy/galaxies/james-webb-space-telescope-helps-detect-the-most-distant-fast-radio-burst-ever-seen-and-scientists-are-surprised-by-its-source", "2026-10-08"),
             ],
         },
         {
@@ -223,7 +210,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
                 ("BBC News", "https://www.bbc.com/news/science-environment-56377567", "2021-03-12"),
                 ("The Guardian", "https://www.theguardian.com/science/2021/mar/12/scientists-move-closer-to-solving-mystery-of-antikythera-mechanism", "2021-03-12"),
                 ("Smithsonian", "https://www.smithsonianmag.com/history/decoding-antikythera-mechanism-first-computer-180953979/", "2015-02-01"),
-                ("LiveScience", "https://www.livescience.com/antikythera-mechanism.html", "2024-07-01"),
             ],
         },
         {
@@ -231,19 +217,14 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "NOAA Bloop deep ocean mysterious sound iceberg acoustics",
             "urls": [
                 ("NOAA", "https://oceanservice.noaa.gov/facts/bloop.html", "2024-06-16"),
-                ("LiveScience", "https://www.livescience.com/planet-earth/oceans/what-was-the-bloop", "2024-05-01"),
                 ("Smithsonian", "https://www.smithsonianmag.com/smart-news/the-mystery-of-the-bloop-is-solved-180949328/", "2014-01-13"),
-                ("BBC News", "https://www.bbc.com/future/article/20170626-the-mystery-of-the-bloop-the-loudest-sound-ever-recorded", "2017-06-26"),
             ],
         },
         {
             "topic": "Ball Lightning and Unexplained Atmospheric Plasma Phenomena",
             "search_query": "ball lightning scientific explanation plasma mystery physics",
             "urls": [
-                ("LiveScience", "https://www.livescience.com/planet-earth/weather/what-is-ball-lightning", "2024-05-01"),
                 ("Smithsonian", "https://www.smithsonianmag.com/science-nature/what-is-ball-lightning-180972540/", "2019-07-01"),
-                ("BBC News", "https://www.bbc.com/future/article/20150720-the-mystery-of-ball-lightning", "2015-07-20"),
-                ("The Guardian", "https://www.theguardian.com/science/2014/jan/20/ball-lightning-captured-on-camera-chinese-scientists", "2014-01-20"),
             ],
         },
     ],
@@ -253,7 +234,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "CIA declassified Cold War FOIA archives Senate investigation",
             "urls": [
                 ("The Guardian", "https://www.theguardian.com/us-news/2019/sep/06/from-mind-control-to-murder-how-a-deadly-fall-revealed-the-cias-darkest-secrets", "2019-09-06"),
-                ("BBC News", "https://www.bbc.com/news/world-us-canada-41768400", "2017-10-27"),
                 ("U.S. National Archives", "https://www.archives.gov/research/jfk", "2023-06-30"),
                 ("Smithsonian", "https://www.smithsonianmag.com/smart-news/what-we-know-about-cias-midcentury-mind-control-project-180962836/", "2017-04-13"),
             ],
@@ -263,7 +243,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "Area 51 CIA declassified U2 Oxcart Groom Lake files",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-23731759", "2013-08-16"),
-                ("The Guardian", "https://www.theguardian.com/world/2013/aug/16/area-51-cia-report-declassified-u2", "2013-08-16"),
                 ("Space.com", "https://www.space.com/23476-area-51-declassified-cold-war-documents.html", "2013-11-06"),
                 ("U.S. National Archives", "https://www.archives.gov/research/military/air-force/ufos", "1985-01-01"),
             ],
@@ -272,10 +251,9 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "topic": "Project Azorian CIA Secret Deep Sea Submarine Recovery Mission",
             "search_query": "CIA Project Azorian Glomar Explorer Soviet submarine K-129 declassified",
             "urls": [
-                ("BBC News", "https://www.bbc.com/future/article/20180220-the-secret-cia-mission-to-steal-a-sunken-soviet-submarine", "2018-02-20"),
                 ("Smithsonian", "https://www.smithsonianmag.com/history/the-secret-cia-mission-to-raise-a-sunken-soviet-submarine-180969538/", "2018-07-01"),
-                ("The Guardian", "https://www.theguardian.com/world/2010/feb/13/cia-soviet-submarine-project-azorian", "2010-02-13"),
                 ("CIA Reading Room", "https://www.cia.gov/readingroom/collection/project-azorian", "2010-02-12"),
+                ("Maritime Executive", "https://maritime-executive.com/index.php/features/grand-finale-for-infamous-glomar-explorer-part-1_1", "2019-07-10"),
             ],
         },
         {
@@ -283,8 +261,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "CIA Stargate Project declassified remote viewing FOIA documents",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/world-us-canada-38663522", "2017-01-18"),
-                ("The Guardian", "https://www.theguardian.com/us-news/2017/jan/18/cia-declassifies-millions-of-pages-of-documents-online", "2017-01-18"),
-                ("LiveScience", "https://www.livescience.com/57548-cia-releases-declassified-documents-online.html", "2017-01-19"),
                 ("Smithsonian", "https://www.smithsonianmag.com/smart-news/cia-releases-13-million-pages-declassified-documents-online-180961844/", "2017-01-18"),
             ],
         },
@@ -293,8 +269,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "Operation Paperclip declassified US intelligence rocket scientists NASA",
             "urls": [
                 ("Smithsonian", "https://www.smithsonianmag.com/smart-news/why-us-government-brought-nazi-scientists-america-after-world-war-ii-180961110/", "2016-11-16"),
-                ("BBC News", "https://www.bbc.com/future/article/20140905-the-nazis-space-age-legacy", "2014-09-05"),
-                ("The Guardian", "https://www.theguardian.com/science/2014/feb/11/operation-paperclip-annie-jacobsen-review", "2014-02-11"),
                 ("U.S. National Archives", "https://www.archives.gov/iwg/declassified-records", "2016-08-15"),
             ],
         },
@@ -303,9 +277,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "numbers stations Cold War mysterious shortwave radio spy broadcasts",
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/magazine-24910397", "2013-11-16"),
-                ("The Guardian", "https://www.theguardian.com/technology/2014/jul/23/numbers-stations-shortwave-radio-spies", "2014-07-23"),
                 ("Smithsonian", "https://www.smithsonianmag.com/history/the-mysterious-radio-stations-that-may-be-broadcasting-coded-messages-to-spies-180954524/", "2015-03-10"),
-                ("Ars Technica", "https://arstechnica.com/information-technology/2014/02/the-eerie-world-of-numbers-stations/", "2014-02-15"),
             ],
         },
     ],
@@ -315,9 +287,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "NASA Voyager 1 interstellar space signal engineering update",
             "urls": [
                 ("NASA", "https://science.nasa.gov/mission/voyager/", "2024-01-01"),
-                ("BBC News", "https://www.bbc.com/news/science-environment-68877002", "2024-04-22"),
-                ("The Guardian", "https://www.theguardian.com/science/2024/apr/22/nasa-voyager-1-spacecraft-resumes-sending-usable-data", "2024-04-22"),
-                ("Space.com", "https://www.space.com/voyager-1-interstellar-space-nasa-update", "2024-04-22"),
+                ("Space.com", "https://www.space.com/space-exploration/voyager/nasa-wants-you-to-shine-bright-today-for-voyager-1s-light-day-milestone-heres-how", "2026-11-17"),
             ],
         },
         {
@@ -325,9 +295,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "NASA Dragonfly nuclear rotorcraft Titan Saturn mission",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/mission/dragonfly/", "2024-04-16"),
-                ("NASA News", "https://www.nasa.gov/news-release/nasas-dragonfly-rotorcraft-mission-to-saturns-moon-titan-confirmed/", "2024-04-16"),
-                ("BBC News", "https://www.bbc.com/news/science-environment-48791447", "2019-06-27"),
-                ("The Guardian", "https://www.theguardian.com/science/2019/jun/27/nasa-dragonfly-mission-titan-saturn-moon", "2019-06-27"),
+                ("Newswise", "https://www.newswise.com/articles/dragonfly-mission-to-titan-announces-big-science-goals", "2021-08-10"),
             ],
         },
         {
@@ -335,9 +303,7 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "NASA Europa Clipper Jupiter moon subsurface ocean life",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/mission/europa-clipper/", "2024-10-14"),
-                ("BBC News", "https://www.bbc.com/news/articles/c1e8k5w9x4eo", "2024-10-14"),
-                ("The Guardian", "https://www.theguardian.com/science/2024/oct/14/nasa-europa-clipper-launch-jupiter-moon", "2024-10-14"),
-                ("Space.com", "https://www.space.com/nasa-europa-clipper-mission-overview", "2024-10-14"),
+                ("Space.com", "https://www.space.com/space-exploration/search-for-life/could-there-be-life-on-icy-moons-in-our-solar-system-like-europa", "2026-11-30"),
             ],
         },
         {
@@ -345,9 +311,8 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "James Webb Space Telescope earliest galaxies little red dots discovery",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/mission/webb/", "2024-01-01"),
-                ("ESA Webb", "https://esawebb.org/about/", "2024-01-01"),
-                ("Space.com", "https://www.space.com/james-webb-space-telescope-early-galaxies-mystery", "2024-08-01"),
-                ("LiveScience", "https://www.livescience.com/space/astronomy/james-webb-space-telescope-little-red-dots", "2024-10-01"),
+                ("Space.com", "https://www.space.com/astronomy/james-webb-space-telescope/inside-the-mystery-of-the-james-webb-space-telescopes-little-red-dots-and-how-they-might-be-evolving", "2026-08-07"),
+                ("ScienceDaily", "https://www.sciencedaily.com/releases/2026/08/260815064808.htm", "2026-08-16"),
             ],
         },
         {
@@ -355,9 +320,8 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "search_query": "Saturn moon Enceladus ocean plumes phosphorus life NASA Cassini",
             "urls": [
                 ("NASA Science", "https://science.nasa.gov/saturn/moons/enceladus/", "2024-01-01"),
-                ("BBC News", "https://www.bbc.com/news/science-environment-65902421", "2023-06-14"),
-                ("The Guardian", "https://www.theguardian.com/science/2023/jun/14/phosphorus-found-on-saturn-moon-enceladus-boosts-hopes-of-alien-life", "2023-06-14"),
-                ("Space.com", "https://www.space.com/enceladus-phosphorus-building-block-of-life-cassini", "2023-06-14"),
+                ("SciTechDaily", "https://scitechdaily.com/tiny-ice-grains-from-saturns-moon-could-hold-the-key-to-alien-life/", "2026-11-28"),
+                ("EarthSky", "https://earthsky.org/space/life-on-enceladus-ocean-microorganisms/", "2026-10-01"),
             ],
         },
         {
@@ -366,8 +330,6 @@ ARCHIVAL_DOSSIERS: dict[str, list[dict]] = {
             "urls": [
                 ("BBC News", "https://www.bbc.com/news/science-environment-63950962", "2022-12-13"),
                 ("The Guardian", "https://www.theguardian.com/environment/2022/dec/13/us-scientists-confirm-major-breakthrough-in-nuclear-fusion", "2022-12-13"),
-                ("LiveScience", "https://www.livescience.com/nuclear-fusion-breakthrough-explained", "2023-12-15"),
-                ("Space.com", "https://www.space.com/nuclear-fusion-propulsion-deep-space-rockets", "2024-02-01"),
             ],
         },
     ],
@@ -390,6 +352,14 @@ BLOCKED_DOMAINS = {
     "msn.com", "yahoo.com", "aol.com", "ladbible.com", "dailymail.co.uk", "thesun.co.uk",
     "note.com", "medium.com",
 }
+
+
+def is_blocked_domain(domain: str) -> bool:
+    """Block exact domains AND their subdomains (e.g. finance.yahoo.com -> yahoo.com)."""
+    d = (domain or "").strip().lower()
+    if not d:
+        return True
+    return d in BLOCKED_DOMAINS or any(d.endswith("." + b) for b in BLOCKED_DOMAINS)
 
 SKIP_URL_PATTERNS = (
     "/weather/", "/sport/", "/sports/", "/entertainment/", "/deals/", "/shopping/",
@@ -817,7 +787,7 @@ def fetch_bing_news_items(query: str, max_age_days: int | None, limit: int = 16)
             if not link.startswith("http") or link in seen_urls:
                 continue
             dom = extract_domain(link)
-            if not dom or dom in BLOCKED_DOMAINS or is_offtopic_or_deal(link, title):
+            if not dom or is_blocked_domain(dom) or is_offtopic_or_deal(link, title):
                 continue
             iso_date = today.isoformat()
             if pub_str:
@@ -1049,7 +1019,7 @@ def fetch_rss_items(lane: str, max_age_days: int | None) -> list[dict]:
                 if not link.startswith("http") or link in seen_urls:
                     continue
                 dom = extract_domain(link)
-                if dom in BLOCKED_DOMAINS:
+                if is_blocked_domain(dom):
                     continue
                 if is_offtopic_or_deal(link, title):
                     continue
@@ -1298,7 +1268,7 @@ def probe_verified_passages(
                 break
             url = canonicalize_url(item["url"])
             dom = extract_domain(url)
-            if not dom or domain_counts.get(dom, 0) >= max_per_domain or dom in BLOCKED_DOMAINS:
+            if not dom or domain_counts.get(dom, 0) >= max_per_domain or is_blocked_domain(dom):
                 continue
             if url in used_urls or is_offtopic_or_deal(url, item.get("title", "")):
                 continue
@@ -1319,7 +1289,7 @@ def probe_verified_passages(
                     continue
                 final_url = canonicalize_url(page.url)
                 final_dom = extract_domain(final_url)
-                if domain_counts.get(final_dom, 0) >= max_per_domain or final_dom in BLOCKED_DOMAINS:
+                if domain_counts.get(final_dom, 0) >= max_per_domain or is_blocked_domain(final_dom):
                     continue
                 if final_url in used_urls or is_offtopic_or_deal(final_url, title):
                     continue
@@ -1914,7 +1884,7 @@ def build_production_package(
         if not u or u in past_urls or u in seen_cand_urls:
             return
         dom = extract_domain(u)
-        if not dom or dom in BLOCKED_DOMAINS or is_offtopic_or_deal(u, item.get("title", "")):
+        if not dom or is_blocked_domain(dom) or is_offtopic_or_deal(u, item.get("title", "")):
             return
         seen_cand_urls.add(u)
         candidates.append({**item, "url": u, "domain": dom})
@@ -1927,7 +1897,7 @@ def build_production_package(
         print(f"Selected custom breaking topic: {chosen_dossier_topic}", flush=True)
         if clean_custom_url:
             dom = extract_domain(clean_custom_url)
-            if dom and dom not in BLOCKED_DOMAINS:
+            if dom and not is_blocked_domain(dom):
                 seen_cand_urls.add(clean_custom_url)
                 candidates.append({
                     "publisher": dom.split(".")[0].upper(),
@@ -1965,7 +1935,7 @@ def build_production_package(
             if d["topic"].lower() in past_dossiers or d["topic"].lower() in past_titles:
                 continue
             unused_urls = [u for _, u, _ in d["urls"] if canonicalize_url(u) not in past_urls]
-            if len(unused_urls) >= 2:
+            if len(unused_urls) >= 1 or d.get("search_query"):
                 eligible_dossiers.append((d, unused_urls))
         if eligible_dossiers:
             chosen_dossier, _ = eligible_dossiers[date.today().toordinal() % len(eligible_dossiers)]
@@ -2060,7 +2030,7 @@ def build_production_package(
                     u = canonicalize_url(item.get("url", ""))
                     if u and u not in seen_local and not is_offtopic_or_deal(u, item.get("title", "")):
                         dom = extract_domain(u)
-                        if dom and dom not in BLOCKED_DOMAINS:
+                        if dom and not is_blocked_domain(dom):
                             seen_local.add(u)
                             extra_cands.append({**item, "url": u, "domain": dom})
             expanded_pool = probe_verified_passages(
@@ -2097,7 +2067,7 @@ def build_production_package(
                     u = canonicalize_url(bi.get("url", ""))
                     if u and u not in alt_seen and not is_offtopic_or_deal(u, bi.get("title", "")):
                         dom = extract_domain(u)
-                        if dom and dom not in BLOCKED_DOMAINS:
+                        if dom and not is_blocked_domain(dom):
                             alt_seen.add(u)
                             alt_cands.append({**bi, "url": u, "domain": dom})
             alt_pool = _probe_and_filter_topic(alt_cands, alt_title, max_age)
@@ -2247,7 +2217,7 @@ HARD RULES:
    - `claim`: 1-sentence factual claim matching the source excerpt.
    - `sourceLabel`: Short uppercase publisher label (e.g. "NASA", "BBC NEWS", "U.S. NATIONAL ARCHIVES").
    - `chapter`: For longform, a crisp chapter label like "01 · Opening Discovery" (group into 3 chapters). Empty string for shorts.
-   - `cutout_subject`: Concrete, specific 2–4 word physical object that directly illustrates THIS exact sentence (MUST be different for every beat, e.g. "Big Ear Radio Dish", "Redacted FOIA Memo", "Dragonfly Nuclear Drone" — never generic filler).
+   - `cutout_subject`: Concrete, real-world PHOTOGRAPHABLE 2–4 word physical object, spacecraft, scientific instrument, vehicle, document, or celestial body that directly illustrates THIS exact sentence and can be found on NASA/Wikimedia (MUST be different for every beat, e.g. "Radio Telescope Dish", "James Webb Space Telescope", "F/A-18 Fighter Jet", "Tokamak Fusion Reactor", "Saturn Moon Enceladus", "Deep Sea Submersible", "Quantum Processor Chip" — NEVER abstract metaphors or made-up objects like "Golden Cosmic Wave", "Glowing Energy Flash", "Futuristic Flashlight", or "Mystery Signal").
    - `cutout_prompt`: 1-sentence editorial 3D prop illustration description of that exact concrete object (3/4 view, crisp silhouette, isolated on pure solid white #FFFFFF background, generous margins, zero text, zero shadow).
    - `cutout_phrase`: Exact 2–4 word verbatim substring from the FIRST HALF of `spoken_sentence` that names or triggers that specific cutout subject.
 4. `headline_shot1`: Short 2-line uppercase punchy broadsheet headline for Beat 1 (e.g. "DECLASSIFIED\\nUAP FILES", max 32 chars total).
