@@ -1041,10 +1041,42 @@ def create_vault_cutout(body: dict) -> dict:
     return {"ok": True, "cutout": {**entry, "image_url": f"/cutout-asset/{urllib.parse.quote(out_fname)}"}}
 
 
-def get_windows_schedule() -> list[dict]:
-    """Read live status and daily trigger time of the 4 \\2moroBrief\\ Windows Scheduled Tasks."""
+_SCHED_CACHE: tuple[float, list[dict]] | None = None
+_YT_AUTH_CACHE: tuple[float, dict] | None = None
+
+
+def invalidate_schedule_cache() -> None:
+    global _SCHED_CACHE
+    _SCHED_CACHE = None
+
+
+def check_youtube_auth_status(force: bool = False) -> dict:
+    """Return cached YouTube OAuth token health so the Hub flags expired tokens immediately."""
+    global _YT_AUTH_CACHE
+    now = time.time()
+    if not force and _YT_AUTH_CACHE and (now - _YT_AUTH_CACHE[0] < 90):
+        return _YT_AUTH_CACHE[1]
+    try:
+        from scripts.youtube_upload import get_creds
+        creds = get_creds()
+        res = {"ok": bool(creds and creds.valid), "error": ""}
+    except Exception as exc:
+        msg = str(exc)
+        if "invalid_grant" in msg.lower():
+            msg = "YouTube OAuth token expired or revoked — click Reconnect YouTube OAuth to sign in again."
+        res = {"ok": False, "error": msg[:220]}
+    _YT_AUTH_CACHE = (now, res)
+    return res
+
+
+def get_windows_schedule(force: bool = False) -> list[dict]:
+    """Read live status and daily trigger time of the 4 \\2moroBrief\\ Windows Scheduled Tasks (15s cached)."""
+    global _SCHED_CACHE
     if os.name != "nt":
         return []
+    now = time.time()
+    if not force and _SCHED_CACHE and (now - _SCHED_CACHE[0] < 15):
+        return _SCHED_CACHE[1]
     ps = (
         "$tasks = Get-ScheduledTask -TaskPath '\\2moroBrief\\' -ErrorAction SilentlyContinue; "
         "$out = @(); "
@@ -1069,7 +1101,9 @@ def get_windows_schedule() -> list[dict]:
         if res.returncode != 0 or not res.stdout.strip():
             return []
         parsed = json.loads(res.stdout)
-        return parsed if isinstance(parsed, list) else [parsed]
+        rows = parsed if isinstance(parsed, list) else [parsed]
+        _SCHED_CACHE = (now, rows)
+        return rows
     except Exception:
         return []
 
@@ -1080,6 +1114,7 @@ def toggle_windows_task(task_name: str, enable: bool) -> dict:
     cmdlet = "Enable-ScheduledTask" if enable else "Disable-ScheduledTask"
     ps = f"{cmdlet} -TaskPath '\\2moroBrief\\' -TaskName '{task_name}' | Out-Null"
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True, text=True, timeout=12)
+    invalidate_schedule_cache()
     return {"ok": True, "task": task_name, "enabled": enable}
 
 
@@ -1095,6 +1130,7 @@ def update_windows_task_time(task_name: str, time_24: str) -> dict:
         f"Set-ScheduledTask -TaskPath '\\2moroBrief\\' -TaskName '{task_name}' -Trigger $trig | Out-Null"
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True, text=True, timeout=12)
+    invalidate_schedule_cache()
     return {"ok": True, "task": task_name, "time_24": t_clean, "time_12": _format_hhmm_12h(t_clean, t_clean)}
 
 
@@ -1227,15 +1263,18 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
                 self.send_header("Content-Length", str(chunk_len))
                 self.end_headers()
-                with file_path.open("rb") as fh:
-                    fh.seek(start)
-                    remaining = chunk_len
-                    while remaining > 0:
-                        buf = fh.read(min(256 * 1024, remaining))
-                        if not buf:
-                            break
-                        self.wfile.write(buf)
-                        remaining -= len(buf)
+                try:
+                    with file_path.open("rb") as fh:
+                        fh.seek(start)
+                        remaining = chunk_len
+                        while remaining > 0:
+                            buf = fh.read(min(256 * 1024, remaining))
+                            if not buf:
+                                break
+                            self.wfile.write(buf)
+                            remaining -= len(buf)
+                except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                    pass
                 return
 
         self.send_response(HTTPStatus.OK)
@@ -1245,12 +1284,15 @@ class HubHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(size))
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
-        with file_path.open("rb") as fh:
-            while True:
-                buf = fh.read(256 * 1024)
-                if not buf:
-                    break
-                self.wfile.write(buf)
+        try:
+            with file_path.open("rb") as fh:
+                while True:
+                    buf = fh.read(256 * 1024)
+                    if not buf:
+                        break
+                    self.wfile.write(buf)
+        except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+            pass
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
@@ -1317,6 +1359,7 @@ class HubHandler(BaseHTTPRequestHandler):
                 "queued_jobs": len(QUEUE.list_items()),
                 "channel": ch_info.get("title") or "@The2moroBrief",
                 "auth_engine": auth_engine,
+                "youtube_auth": check_youtube_auth_status(force=(qs.get("refresh", ["0"])[0] == "1")),
                 "analytics_updated": analytics.get("updated_at"),
                 "top_winners": (analytics.get("top_winners") or [])[:5],
                 "lane_summary": analytics.get("lane_summary") or {},
@@ -1371,7 +1414,8 @@ class HubHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/schedule":
-            self._send_json({"tasks": get_windows_schedule()})
+            force = (qs.get("refresh", ["0"])[0] or "0") == "1"
+            self._send_json({"tasks": get_windows_schedule(force=force)})
             return
 
         if path == "/api/analytics":
@@ -1714,6 +1758,19 @@ class HubHandler(BaseHTTPRequestHandler):
                     "-Privacy", str(body.get("privacy") or "public"),
                 ],
                 on_finish=lambda _j: QUEUE.pump(),
+            )
+            self._send_json({"ok": True, "job": job}, status=202)
+            return
+
+        if path == "/api/actions/youtube-reauth":
+            def _reset_yt(_job):
+                global _YT_AUTH_CACHE
+                _YT_AUTH_CACHE = None
+            job = JOBS.start_job(
+                kind="auth",
+                label="Reconnect YouTube OAuth (Browser Sign-In)",
+                cmd=[sys.executable, str(ROOT / "pipeline.py"), "youtube-auth", "--connect"],
+                on_finish=_reset_yt,
             )
             self._send_json({"ok": True, "job": job}, status=202)
             return

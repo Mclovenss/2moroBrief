@@ -127,6 +127,7 @@
       { group: 'Action', title: '⚡ Create Latest Breaking Story Now', sub: 'Produce the #1 freshest story from Breaking Radar immediately', run: () => { switchTab('studio'); createLatestBreaking(); } },
       { group: 'Action', title: '⚡ Queue 5 Fresh Videos Instantly', sub: 'Start #1 now and queue 4 more sequentially', run: () => { switchTab('studio'); queueFiveVideos(false); } },
       { group: 'Action', title: 'Adjust Daily Schedule Times', sub: 'Change Windows Task Scheduler run times for all 4 slots', run: () => switchTab('autopilot') },
+      { group: 'Action', title: 'Reconnect YouTube OAuth', sub: 'Open Google sign-in to refresh expired YouTube upload token', run: () => triggerAction('/api/actions/youtube-reauth', 'Opening Google OAuth browser sign-in...') },
       { group: 'Action', title: 'Refresh Live YouTube Analytics', sub: 'Pull latest views & retention insights', run: () => triggerAction('/api/actions/refresh-analytics', 'Refreshing live YouTube Analytics...') },
       { group: 'Action', title: 'Preview 48h Underperformer Rescue (Dry Run)', sub: 'Check stalled videos without applying', run: () => triggerAction('/api/actions/rescue', 'Previewing 48h Rescue candidates (Dry Run)...', { dry_run: true }) },
       { group: 'Action', title: 'Clean Disk (14-Day Hygiene)', sub: 'Prune old draft folders safely', run: () => triggerAction('/api/actions/hygiene', 'Running 14-day disk hygiene...') },
@@ -258,7 +259,7 @@
       if (badge) badge.textContent = val === 'longform' ? '~3m Long-Form' : '~26s Short';
     }
     if (key === 'lane') {
-      setRadarLane(val, false);
+      setRadarLane(val, true);
     }
   }
 
@@ -475,9 +476,9 @@
   }
 
   // Overview KPIs
-  async function loadOverview() {
+  async function loadOverview(force = false) {
     try {
-      const d = await api('/api/overview');
+      const d = await api(force ? '/api/overview?refresh=1' : '/api/overview');
       $('#kpi-public').textContent = d.counts.live_public;
       $('#kpi-ready').textContent = d.counts.ready_to_publish;
       $('#kpi-total').textContent = d.counts.total;
@@ -487,6 +488,14 @@
       if (d.channel && $('#hero-channel-badge')) {
         const eng = d.auth_engine ? ` • ${d.auth_engine}` : '';
         $('#hero-channel-badge').textContent = `${d.channel}${eng}`;
+      }
+      const ytBanner = $('#yt-auth-banner');
+      if (ytBanner && d.youtube_auth) {
+        const expired = d.youtube_auth.ok === false;
+        ytBanner.classList.toggle('hidden', !expired);
+        if (expired && $('#yt-auth-error')) {
+          $('#yt-auth-error').textContent = d.youtube_auth.error || 'Click Reconnect to re-authorize YouTube publishing.';
+        }
       }
     } catch (err) {
       console.error(err);
@@ -589,14 +598,26 @@
   }
 
   async function queueFiveVideos(fromRadarOnly = false) {
-    let pool = getFreshRadarStories();
-    if (!pool.length) {
-      await scanRadar(true);
+    const lane = fromRadarOnly ? state.radarLane : state.form.lane;
+    const days = state.form.freshness === 'breaking_7d' ? 7 : 3;
+    let pool = [];
+    if (fromRadarOnly && state.radarItems.length) {
       pool = getFreshRadarStories();
+    } else if (!fromRadarOnly && lane === state.radarLane && state.radarItems.length) {
+      pool = getFreshRadarStories();
+    } else {
+      try {
+        const params = new URLSearchParams({ lane, days: String(days), q: '', refresh: '0' });
+        const data = await api(`/api/trending?${params.toString()}`);
+        const items = data.items || [];
+        const fresh = items.filter((it) => !it.already_used);
+        pool = fresh.length ? fresh : items;
+      } catch (_) {
+        pool = [];
+      }
     }
     const specs = [];
     const seenUrls = new Set();
-    const lane = fromRadarOnly ? state.radarLane : state.form.lane;
     const baseTopic = !fromRadarOnly ? $('#inp-topic').value.trim() : '';
     const baseUrl = !fromRadarOnly ? $('#inp-source-url').value.trim() : '';
 
@@ -611,7 +632,7 @@
       if (it.url) seenUrls.add(it.url);
       specs.push({
         format: state.form.format,
-        lane: fromRadarOnly ? state.radarLane : lane,
+        lane,
         freshness: fromRadarOnly ? 'breaking_48h' : state.form.freshness,
         mode: state.form.mode,
         topic: it.title,
@@ -634,7 +655,7 @@
       fi += 1;
     }
 
-    await queueBatchSpecs(specs, fromRadarOnly ? 'Top 5 Breaking' : '5-Video Batch');
+    await queueBatchSpecs(specs, fromRadarOnly ? 'Top 5 Breaking' : `5-Video ${lane.toUpperCase()} Batch`);
   }
 
   $('#btn-launch-produce').addEventListener('click', () => launchProduce());
@@ -1573,11 +1594,11 @@
     '2moroBrief_04_EveningShort': 'evening_short',
   };
 
-  async function loadSchedule() {
+  async function loadSchedule(force = false) {
     const grid = $('#schedule-card-grid');
     if (!grid) return;
     try {
-      const data = await api('/api/schedule');
+      const data = await api(force ? '/api/schedule?refresh=1' : '/api/schedule');
       const tasks = data.tasks || [];
       const activeCount = tasks.filter((t) => t.state === 'Ready' || t.state === 'Running').length;
       $('#pill-sched-count').textContent = `${activeCount}/${tasks.length} on`;
@@ -1588,12 +1609,15 @@
         const slot = SLOT_MAP[t.name] || 'morning_short';
         const cleanTitle = t.name.replace(/^2moroBrief_\d+_/, '').replace(/([A-Z])/g, ' $1').trim();
         const t24 = t.time_24 || '07:00';
+        const [hh, mm] = t24.split(':').map(Number);
+        const live12 = Number.isFinite(hh) ? `${hh % 12 || 12}:${String(mm || 0).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}` : t24;
+        const cleanDesc = (t.description || t.name).replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)\b/gi, live12);
         return `
           <div class="sched-card ${isOn ? 'active-slot' : ''}">
             <div class="sched-card-top">
               <div>
                 <div style="font-size:14px;font-weight:800;color:#fff;">${esc(cleanTitle)}</div>
-                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(t.description || t.name)}</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(cleanDesc)}</div>
               </div>
               ${isOn ? '<span class="badge badge-public">' + esc(t.state) + '</span>' : '<span class="badge badge-draft">' + esc(t.state) + '</span>'}
             </div>
@@ -1766,11 +1790,14 @@
       toast(`Error: ${err.message}`);
     }
   }
+  if ($('#btn-yt-reauth')) {
+    $('#btn-yt-reauth').addEventListener('click', () => triggerAction('/api/actions/youtube-reauth', 'Opening Google OAuth browser sign-in — complete sign-in in the browser tab!'));
+  }
   $('#btn-refresh-analytics').addEventListener('click', () => triggerAction('/api/actions/refresh-analytics', 'Refreshing live YouTube Analytics...'));
   if ($('#btn-rescue-dry')) $('#btn-rescue-dry').addEventListener('click', () => triggerAction('/api/actions/rescue', 'Previewing 48h Rescue candidates (Dry Run)...', { dry_run: true }));
   $('#btn-run-rescue').addEventListener('click', () => triggerAction('/api/actions/rescue', 'Applying 48h Underperformer Rescue...', { dry_run: false }));
   $('#btn-run-hygiene').addEventListener('click', () => triggerAction('/api/actions/hygiene', 'Running 14-day disk hygiene...'));
-  $('#btn-reload-schedule').addEventListener('click', loadSchedule);
+  $('#btn-reload-schedule').addEventListener('click', () => loadSchedule(true));
 
   // Cutout Vault
   async function loadCutouts() {
@@ -1881,7 +1908,7 @@
 
   $('#btn-refresh-all').addEventListener('click', () => {
     state.cacheBust = Date.now();
-    loadOverview();
+    loadOverview(true);
     loadTodaySlots();
     loadVideos();
     pollJobs();

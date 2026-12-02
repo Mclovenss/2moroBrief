@@ -75,6 +75,15 @@
         </div>
       </section>
 
+      <!-- Actionable YouTube OAuth Alert Banner (auto-shows only if token expired/revoked) -->
+      <div class="auth-alert-banner hidden" id="yt-auth-banner">
+        <div>
+          <strong>YouTube OAuth Token Needs Reconnection</strong>
+          <span id="yt-auth-error" style="margin-left:8px;opacity:0.9;"></span>
+        </div>
+        <button class="btn btn-sm btn-amber" id="btn-yt-reauth">Reconnect YouTube OAuth</button>
+      </div>
+
       <!-- TAB 1: STUDIO & BREAKING RADAR -->
       <section id="tab-studio" class="tab-panel">
         <!-- Clean Compact Studio Header -->

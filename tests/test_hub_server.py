@@ -91,6 +91,8 @@ class CommandHubServerTests(unittest.TestCase):
         st, ov = self._get_json("/api/overview")
         self.assertEqual(st, 200)
         self.assertTrue(ov.get("auth_engine"))
+        self.assertIsInstance(ov.get("youtube_auth"), dict)
+        self.assertIn("ok", ov["youtube_auth"])
 
         # Simulate an active render job so /api/produce auto-queues instead of colliding on .production.lock
         with mock.patch.object(hub_server, "_has_active_render_job", return_value=True):
@@ -152,6 +154,21 @@ class CommandHubServerTests(unittest.TestCase):
         self.assertTrue(cloud_autopilot.is_blocked_domain("finance.yahoo.com"))
         self.assertTrue(cloud_autopilot.is_blocked_domain("m.facebook.com"))
         self.assertFalse(cloud_autopilot.is_blocked_domain("science.nasa.gov"))
+        self.assertFalse(
+            cloud_autopilot.is_clean_editorial_excerpt(
+                "CEO of Anthropic Dario Amodei inside the Nasdaq MarketSite ahead of the company summit in New York."
+            )
+        )
+        self.assertFalse(
+            cloud_autopilot.is_clean_editorial_excerpt(
+                "Anthropic did not comment for this story, though several cryptography researchers questioned the timeline."
+            )
+        )
+        filtered = cloud_autopilot.filter_cutouts_for_shot_types(
+            [{"shot": 1, "file": "a.png"}, {"shot": 2, "file": "b.png"}, {"shot": 3, "file": "c.png"}],
+            [{"type": "evidence"}, {"type": "quote"}, {"type": "stat"}, {"type": "split"}],
+        )
+        self.assertEqual([c["shot"] for c in filtered], [2])
 
         for lane, dossiers in cloud_autopilot.ARCHIVAL_DOSSIERS.items():
             for d in dossiers:

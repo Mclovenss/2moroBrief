@@ -116,9 +116,11 @@ try {
     $rc = Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "pipeline.py"), "doctor")
     if ($rc -ne 0) { throw "pipeline.py doctor failed with exit code $rc" }
 
-    Write-Log "Verifying YouTube OAuth token..."
-    $rc = Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "pipeline.py"), "youtube-auth")
-    if ($rc -ne 0) { throw "pipeline.py youtube-auth failed with exit code $rc" }
+    if ($Privacy -ne "dry_run") {
+        Write-Log "Verifying YouTube OAuth token..."
+        $rc = Invoke-LoggedCommand $PythonExe @((Join-Path $RepoRoot "pipeline.py"), "youtube-auth")
+        if ($rc -ne 0) { throw "pipeline.py youtube-auth failed with exit code $rc (Reconnect via Hub or run '.\.venv\Scripts\python.exe pipeline.py youtube-auth --connect')" }
+    }
 
     if ($PreflightOnly) {
         Write-Log "Preflight checks passed (PreflightOnly)."
@@ -167,7 +169,7 @@ try {
             Write-Log "Syncing updated cloud_history.json to origin/main..."
             Invoke-LoggedCommand "git" @("add", "cloud_history.json") | Out-Null
             Invoke-LoggedCommand "git" @("commit", "-m", "chore(local-autopilot): record $DateStamp $Slot in cloud_history.json") | Out-Null
-            Invoke-LoggedCommand "git" @("pull", "--rebase", "origin", "main") | Out-Null
+            Invoke-LoggedCommand "git" @("pull", "--rebase", "--autostash", "origin", "main") | Out-Null
             Invoke-LoggedCommand "git" @("push", "origin", "main") | Out-Null
         }
     }

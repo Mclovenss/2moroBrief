@@ -430,7 +430,10 @@ BOILERPLATE_RE = re.compile(
     r"\bjoin live science pro\b|\bad-free article reading\b|\bexclusive pro content\b|\bmembers-only features\b|"
     r"\bunlimited access\b|\bbecome a subscriber\b|\bunlock full access\b|"
     r"discover the cosmos!\s*each day a different image|primary source:\s*https?://|"
-    r"\blunar calendar\b|\bpodcast episode\b|\bclick here\b|\bwatch our\b|\bread more:\b",
+    r"\blunar calendar\b|\bpodcast episode\b|\bclick here\b|\bwatch our\b|\bread more:\b|"
+    r"\bgetty images\b|\bap photo\b|\breuters/\b|\bfile photo\b|\bpictured above\b|\bposes for a photo\b|"
+    r"\binside the [A-Z][\w\s]+ ahead of\b|\bspeaks during [a-z\s]+ conference\b|"
+    r"\bdid not (?:immediately )?(?:comment|respond)(?:\s+to\s+a\s+request|\s+for\s+this\s+story)?\b|\bdeclined to comment\b",
     re.IGNORECASE,
 )
 
@@ -891,6 +894,14 @@ def detect_verified_quote(excerpt: str, publisher: str) -> dict | None:
     return None
 
 
+def filter_cutouts_for_shot_types(cutouts: list[dict], shots: list[dict]) -> list[dict]:
+    """Keep only cutouts attached to shots with reserved layout space ('evidence' or 'stat')."""
+    allowed = {
+        idx for idx, s in enumerate(shots) if s.get("type", "evidence") in ("evidence", "stat")
+    }
+    return [c for c in cutouts if int(c.get("shot", -1)) in allowed]
+
+
 def apply_dynamic_slide_types(
     shots: list[dict],
     sources: list[dict],
@@ -1332,7 +1343,7 @@ def probe_verified_passages(
 
                 # Pull clean visible body paragraphs while excluding author-bio, promo, footer, and sidebar DOM nodes
                 raw_para_objs = page.evaluate("""() => {
-                    const badAncRe = /(?:author|bio|byline|promo|newsletter|subscribe|sidebar|related|merch|shop|store|banner|callout|donate|widget|comment|footer|credit|disclosure)/i;
+                    const badAncRe = /(?:author|bio|byline|promo|newsletter|subscribe|sidebar|related|merch|shop|store|banner|callout|donate|widget|comment|footer|credit|disclosure|caption|figure|gallery|photo-desc|img-desc)/i;
                     const primaryEls = Array.from(document.querySelectorAll('article p, main p'));
                     const els = primaryEls.length >= 3 ? primaryEls : Array.from(document.querySelectorAll('article p, main p, p'));
                     const out = [];
@@ -2465,6 +2476,8 @@ JSON SCHEMA:
         raw_shots.append(shot)
 
     shots, sources = apply_dynamic_slide_types(raw_shots, raw_sources, video_format)
+    # Never leave a cutout pointing at a shot promoted to "quote" or "split" (pipeline.py verify rule)
+    brief_cutouts = filter_cutouts_for_shot_types(brief_cutouts, shots)
 
     # Shorts get a rapid 0.75s silent visual brand stamp for seamless looping (no 3.5s swipe-away drag);
     # Long-Forms keep the full 3.5s narrated outro added by pipeline.py's ensure_outro_shot().
