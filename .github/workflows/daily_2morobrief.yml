@@ -1,17 +1,8 @@
 name: 2moroBrief Daily Cloud Autopilot
 
 on:
-  schedule:
-    # Mountain Time (UTC-7): 4 daily slots (Shorts Mon-Sat, Sunday 11 AM MT Long-Form 16:9)
-    # 7:00 AM MT -> 14:00 UTC (Short: uap / supernatural)
-    - cron: '0 14 * * *'
-    # 11:00 AM MT -> 18:00 UTC (Mon-Sat Short; Sunday 16:9 Long-Form)
-    - cron: '0 18 * * *'
-    # 3:00 PM MT -> 22:00 UTC (Short: conspiracy / scifi)
-    - cron: '0 22 * * *'
-    # 7:00 PM MT -> 02:00 UTC (Short: tech / uap + Sunday evening 48h rescue)
-    - cron: '0 2 * * *'
-
+  # Scheduled cron triggers removed — automation moved to dedicated VPS.
+  # Manual trigger kept available via workflow_dispatch if ever needed.
   workflow_dispatch:
     inputs:
       slot:
